@@ -171,7 +171,7 @@ button[data-variant="segmented_control"] {{ min-height:2.5rem; padding: 0 1rem; 
   letter-spacing:.02em; text-transform:uppercase; }}
 .c-date {{ color:var(--muted); font-size:.86rem; }}
 .c-bridge {{ font-size:1.5rem; font-weight:700; margin-top:.5rem; line-height:1.25; padding-bottom:.15rem; }}
-[class*="st-key-cmap_"] {{ margin-top:-.3rem; }}
+[class*="st-key-cmap_"] {{ margin-top:.25rem; }}
 [class*="st-key-cmap_"] button p {{ font-size:.95rem; }}
 .c-place {{ color:var(--muted); font-size:.95rem; margin-top:.1rem; }}
 .c-bridge span {{ font-size:1.05rem; font-weight:500; color:var(--muted); margin-left:.35rem; }}
@@ -193,7 +193,8 @@ button[data-variant="segmented_control"] {{ min-height:2.5rem; padding: 0 1rem; 
 [data-testid="stColumn"]:has(.st-key-panel_page) {{ align-self: flex-start; position: sticky; top: 1rem; }}
 .rv-title {{ font-size:2.25rem; font-weight:700; line-height:1.15; margin-top:.6rem; }}
 .rv-title span {{ font-size:1.2rem; font-weight:500; color:var(--muted); margin-left:.4rem; }}
-.rv-meta {{ color:var(--muted); margin:.3rem 0 1rem 0; }}
+.rv-meta {{ color:var(--muted); margin:.3rem 0 .2rem 0; }}
+.st-key-rv_map {{ margin-bottom:.8rem; }}
 .stepnum {{ display:flex; align-items:center; gap:.6rem; font-size:1.2rem; font-weight:700; margin:.1rem 0 .5rem 0; }}
 .stepnum i {{ font-style:normal; width:28px; height:28px; border-radius:50%; background:var(--accent); color:#fff;
   display:flex; align-items:center; justify-content:center; font-size:.9rem; }}
@@ -233,25 +234,17 @@ button[data-variant="segmented_control"] {{ border-radius:999px !important; bord
 button[data-variant="segmented_control"][data-selected="true"] {{ background:{MUTED} !important; border-color:{MUTED} !important;
   color:#fff !important; }}
 
-/* Mass511 map page: side panel, round filter icons, critical information */
+/* map page: chart panel beside the map, "act first" list */
 .st-key-mside {{ background:#fff; border:1px solid var(--line); padding:0 1.2rem 1.2rem; box-shadow: 0 .25rem .5rem rgba(0,0,0,.08); }}
 .ms-h {{ text-align:center; font-size:1.3rem; font-weight:500; padding:1rem 0; margin:0 -1.2rem .4rem;
   border-bottom:2px solid var(--line); }}
-[class*="st-key-ico_"] {{ display:flex; justify-content:center; }}
-[class*="st-key-ico_"] button {{ width:72px; height:72px; min-height:72px; border-radius:50% !important; background:{BAY_BLUE} !important;
-  border:3px solid {BAY_BLUE} !important; color:#fff !important; padding:0; margin:0 auto; }}
-[class*="st-key-ico_"] button p {{ font-size:1.7rem; font-weight:700; }}
-[class*="st-key-ico_"] button:hover {{ background:{BAY_BLUE_DARK} !important; }}
-[class*="st-key-ico_"] button[kind="primary"], [class*="st-key-ico_"] [data-testid="stBaseButton-primary"] {{
-  background:{BAY_BLUE_DARKEST} !important; box-shadow: 0 0 0 4px {YELLOW}; letter-spacing:0; }}
-.ico-l {{ text-align:center; font-size:.95rem; margin-top:-.4rem; }}
-.st-key-crit {{ border-left:8px solid {RED}; background:#fff; padding:.8rem 1rem; box-shadow: 0 .25rem .5rem rgba(0,0,0,.1); gap:.5rem; }}
+.st-key-crit {{ border-left:8px solid {RED}; background:#fff; padding:.8rem 1rem; box-shadow: 0 .25rem .5rem rgba(0,0,0,.1); gap:.5rem;
+  margin-top:.4rem; }}
+.crit-h {{ font-size:.8rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:{RED}; }}
+.st-key-map_conf button p {{ font-size:.95rem; }}
 .st-key-crit button {{ color:{INK} !important; font-size:1.05rem; font-weight:600; }}
 .st-key-panel_mapsel {{ border-top:6px solid var(--accent); margin-top:.6rem; }}
 .ms-rep {{ font-size:.95rem; margin-top:.5rem; padding-top:.5rem; border-top:1px solid var(--line); }}
-.map-legend {{ display:flex; gap:1.2rem; flex-wrap:wrap; font-size:.9rem; color:{MUTED}; margin-top:-.4rem; }}
-.map-legend .ring::before {{ content:""; display:inline-block; width:12px; height:12px; border-radius:50%;
-  border:2px dashed {RED}; margin-right:.4rem; vertical-align:middle; }}
 
 /* tables */
 [data-testid="stDataFrame"] {{ border:1px solid var(--line); }}

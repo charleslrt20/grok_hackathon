@@ -2,7 +2,7 @@
 
 reports_table: the All reports list. Drag rows by the ☰ handle (or focus it and use the arrow keys)
                to reorder; click a row to open it; click "Map" to see the bridge on the map.
-bridge_map:    a Leaflet map (OpenStreetMap tiles, Mass511-like layout) of the bridges, coloured by urgency.
+nav_drawer:    the "Menu" button in the blue bar; it slides a panel of every page in from the left.
 
 All text goes into the DOM with textContent, never innerHTML: report text comes from PDFs.
 """
@@ -117,90 +117,109 @@ export default function (component) {
 }
 """
 
-MAP_CSS = """
-.bm { width:100%; border:1px solid #dcdcdc; }
-.bm .leaflet-popup-content { font-family: "Noto Sans", Helvetica, Arial, sans-serif; margin:.8rem 1rem; min-width:210px; }
-.bm .pp-u { display:inline-block; color:#fff; font-size:.72rem; font-weight:700; letter-spacing:.04em;
-  text-transform:uppercase; padding:.1rem .45rem; border-radius:2px; }
-.bm .pp-b { font-size:1.15rem; font-weight:700; margin-top:.35rem; color:#141414; }
-.bm .pp-b span { font-weight:500; color:#535353; font-size:.95rem; margin-left:.3rem; }
-.bm .pp-p { color:#535353; font-size:.88rem; margin:.1rem 0 .3rem 0; }
-.bm .pp-c { color:#cd0d0d; font-weight:600; font-size:.85rem; }
-.bm .pp-btn { margin-top:.6rem; width:100%; background:#14558f; color:#fff; border:none; border-radius:3px;
-  padding:.5rem .7rem; font-weight:600; font-size:.85rem; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
-.bm .pp-btn:hover { background:#0e3c64; }
+NAV_CSS = """
+:host { display:block; }
+.nd-btn { background:transparent; border:none; color:#fff; font: inherit; font-size:1.35rem; font-weight:700;
+  display:inline-flex; align-items:center; gap:.55rem; padding:.3rem .2rem; cursor:pointer; line-height:1; }
+.nd-btn:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.nd-btn:focus-visible { outline:3px solid #3e94cf; outline-offset:2px; }
+.nd-bars { display:inline-flex; flex-direction:column; gap:4px; }
+.nd-bars i { display:block; width:20px; height:3px; background:#fff; border-radius:1px; }
+.nd-scrim { position:fixed; inset:0; background:rgba(20,20,20,.45); opacity:0; pointer-events:none;
+  transition: opacity .25s ease; z-index:999990; }
+.nd-panel { position:fixed; top:0; left:0; bottom:0; width:min(360px, 88vw); background:#fff; z-index:999991;
+  transform: translateX(-105%); transition: transform .3s cubic-bezier(.2,.7,.2,1); box-shadow: 4px 0 18px rgba(0,0,0,.25);
+  display:flex; flex-direction:column; font-family:"Noto Sans", Helvetica, Arial, sans-serif; color:#141414;
+  visibility:hidden; }
+.nd.open .nd-scrim { opacity:1; pointer-events:auto; }
+.nd.open .nd-panel { transform:none; visibility:visible; }
+.nd.closing .nd-panel { visibility:visible; }
+.nd-head { background:#14558f; color:#fff; display:flex; align-items:center; justify-content:space-between;
+  padding:1rem 1.2rem; }
+.nd-head b { font-size:1.25rem; font-weight:700; }
+.nd-x { background:transparent; border:2px solid rgba(255,255,255,.6); color:#fff; font-size:1.1rem; width:36px; height:36px;
+  border-radius:3px; cursor:pointer; line-height:1; }
+.nd-x:hover { background:rgba(255,255,255,.15); }
+.nd-x:focus-visible, .nd-item:focus-visible { outline:3px solid #3e94cf; outline-offset:-3px; }
+.nd-body { overflow-y:auto; padding:.6rem 0 1.5rem; }
+.nd-group { font-size:.78rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#535353;
+  padding:1rem 1.2rem .4rem; }
+.nd-item { display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; background:#fff;
+  border:none; border-left:5px solid transparent; border-bottom:1px solid #dcdcdc; padding:.85rem 1.2rem .85rem 1rem;
+  font: inherit; font-size:1.08rem; font-weight:600; color:#14558f; cursor:pointer; }
+.nd-item:hover { background:#e8eef4; }
+.nd-item .nd-arrow { color:#707070; font-weight:400; transition: transform .15s ease; }
+.nd-item:hover .nd-arrow { transform: translateX(3px); color:#14558f; }
+.nd-item.on { border-left-color:#f6c51b; background:#f2f2f2; color:#141414; }
+.nd-foot { margin-top:auto; padding:1rem 1.2rem; font-size:.85rem; color:#535353; border-top:1px solid #dcdcdc; }
 """
 
-MAP_JS = """
-const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js';
-const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-
+NAV_JS = """
 export default function (component) {
   const { parentElement, data, setTriggerValue } = component;
-  if (!document.querySelector('link[data-leaflet]')) {
-    const l = document.createElement('link');
-    l.rel = 'stylesheet'; l.href = LEAFLET_CSS; l.dataset.leaflet = '1';
-    document.head.appendChild(l);
+  const root = parentElement.querySelector('.nd');
+  if (!root._built) {
+    root._built = true;
+    const btn = document.createElement('button');
+    btn.className = 'nd-btn'; btn.type = 'button';
+    btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
+    const bars = document.createElement('span'); bars.className = 'nd-bars';
+    for (let i = 0; i < 3; i++) bars.appendChild(document.createElement('i'));
+    const word = document.createElement('span'); word.textContent = 'Menu';
+    btn.append(bars, word);
+    const scrim = document.createElement('div'); scrim.className = 'nd-scrim';
+    const panel = document.createElement('nav'); panel.className = 'nd-panel'; panel.setAttribute('aria-label', 'Pages');
+    const head = document.createElement('div'); head.className = 'nd-head';
+    const title = document.createElement('b'); title.textContent = 'Bridge Triage';
+    const x = document.createElement('button'); x.className = 'nd-x'; x.type = 'button'; x.textContent = '✕';
+    x.setAttribute('aria-label', 'Close the menu');
+    head.append(title, x);
+    const body = document.createElement('div'); body.className = 'nd-body';
+    const foot = document.createElement('div'); foot.className = 'nd-foot';
+    foot.textContent = 'Esc or a click outside closes this menu.';
+    panel.append(head, body, foot);
+    root.append(btn, scrim, panel);
+
+    let timer = null;
+    root._open = () => {
+      clearTimeout(timer); root.classList.remove('closing'); root.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+      const first = body.querySelector('.nd-item.on') || body.querySelector('.nd-item');
+      setTimeout(() => first && first.focus(), 120);
+    };
+    root._close = (refocus) => {
+      if (!root.classList.contains('open')) return;
+      root.classList.remove('open'); root.classList.add('closing');
+      btn.setAttribute('aria-expanded', 'false');
+      timer = setTimeout(() => root.classList.remove('closing'), 320);
+      if (refocus) btn.focus();
+    };
+    btn.addEventListener('click', () => root.classList.contains('open') ? root._close(true) : root._open());
+    x.addEventListener('click', () => root._close(true));
+    scrim.addEventListener('click', () => root._close(true));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') root._close(true); });
+    root._body = body;
   }
-  const el = parentElement.querySelector('.bm');
-  el.style.height = (data.height || 600) + 'px';
-
-  import(LEAFLET_JS).then((L) => {
-    if (!el._map) {
-      el._map = L.map(el, { zoomControl: true });
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19,
-      }).addTo(el._map);
-      el._layer = L.layerGroup().addTo(el._map);
-    }
-    const map = el._map;
-    el._layer.clearLayers();
-    const markers = {};
-    const pts = data.points || [];
-    pts.forEach(p => {
-      const focus = p.id === data.focus;
-      if (p.conflicts) {
-        L.circleMarker([p.lat, p.lon], { radius: focus ? 18 : 14, color: '#cd0d0d', weight: 2, dashArray: '3 3',
-          fill: false, interactive: false }).addTo(el._layer);
-      }
-      const m = L.circleMarker([p.lat, p.lon], { radius: focus ? 12 : 8, color: focus ? '#141414' : '#fff',
-        weight: focus ? 3 : 2, fillColor: p.color, fillOpacity: 1 }).addTo(el._layer);
-
-      const div = document.createElement('div');
-      const u = document.createElement('span'); u.className = 'pp-u'; u.style.background = p.color; u.textContent = p.urgency;
-      const b = document.createElement('div'); b.className = 'pp-b'; b.textContent = p.bdept;
-      const t = document.createElement('span'); t.textContent = p.town; b.appendChild(t);
-      const pl = document.createElement('div'); pl.className = 'pp-p'; pl.textContent = p.place || '';
-      div.append(u, b, pl);
-      if (p.conflicts) { const c = document.createElement('div'); c.className = 'pp-c'; c.textContent = '⚠ ' + p.conflicts + ' conflict(s) in the records'; div.appendChild(c); }
-      const btn = document.createElement('button'); btn.className = 'pp-btn'; btn.textContent = 'Review this report';
-      btn.addEventListener('click', () => setTriggerValue('open', p.report));
-      div.appendChild(btn);
-      m.bindPopup(div);
-      m.bindTooltip(p.bdept + ' · ' + p.town + ' · ' + p.urgency);
-      m.on('click', () => setTriggerValue('select', p.id));
-      markers[p.id] = m;
+  const body = root._body;
+  body.replaceChildren();
+  (data.groups || []).forEach(g => {
+    const h = document.createElement('div'); h.className = 'nd-group'; h.textContent = g.label; body.appendChild(h);
+    g.items.forEach(label => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'nd-item' + (label === data.current ? ' on' : '');
+      if (label === data.current) b.setAttribute('aria-current', 'page');
+      const t = document.createElement('span'); t.textContent = label;
+      const a = document.createElement('span'); a.className = 'nd-arrow'; a.textContent = '›';
+      b.append(t, a);
+      b.addEventListener('click', () => { root._close(false); setTriggerValue('go', label); });
+      body.appendChild(b);
     });
-
-    if (el._viewKey !== data.view_key) {
-      el._viewKey = data.view_key;
-      if (data.focus && markers[data.focus]) {
-        map.setView(markers[data.focus].getLatLng(), 16);
-      } else if (pts.length) {
-        map.fitBounds(pts.map(p => [p.lat, p.lon]), { padding: [40, 40], maxZoom: 14 });
-      } else {
-        map.setView([42.25, -71.8], 8);
-      }
-    }
-    if (data.focus && markers[data.focus]) markers[data.focus].openPopup();
-    setTimeout(() => map.invalidateSize(), 60);
   });
 }
 """
 
 _table = st.components.v2.component("bt_reports_table", html='<div class="rt"></div>', css=TABLE_CSS, js=TABLE_JS)
-_map = st.components.v2.component("bt_bridge_map", html='<div class="bm"></div>', css=MAP_CSS, js=MAP_JS,
-                                  isolate_styles=False)
+_nav = st.components.v2.component("bt_nav_drawer", html='<div class="nd"></div>', css=NAV_CSS, js=NAV_JS)
 
 
 def _noop() -> None:
@@ -214,8 +233,7 @@ def reports_table(columns: list[dict], rows: list[dict], key: str):
                   on_order_change=_noop, on_open_change=_noop, on_map_change=_noop)
 
 
-def bridge_map(points: list[dict], focus: str | None, view_key: str, height: int, key: str):
-    """points: [{id, report, lat, lon, color, urgency, bdept, town, place, conflicts}].
-    Returns the result: .select (bridge id clicked) and .open (report id), both one-shot."""
-    return _map(data={"points": points, "focus": focus, "view_key": view_key, "height": height}, key=key,
-                height=height + 4, on_select_change=_noop, on_open_change=_noop)
+def nav_drawer(groups: list[tuple[str, list[str]]], current: str, key: str):
+    """groups: [(group label, [page names])]. Returns the result: .go (page name clicked, one-shot)."""
+    return _nav(data={"groups": [{"label": g, "items": items} for g, items in groups], "current": current},
+                key=key, height="content", on_go_change=_noop)

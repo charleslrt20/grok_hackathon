@@ -2,12 +2,16 @@
 
 from dataclasses import dataclass, field
 
+import altair as alt
+import pandas as pd
 import streamlit as st
 
 from ui.geo import coords
 from ui.state import Case, Ctx, cost_range, money, open_report, show_on_map
-from ui.theme import URGENCY_COLOR, card_bar_css, esc, section, urgency_pill
-from ui.widgets import bridge_map, reports_table
+from ui.theme import (BAY_BLUE, FOCUS, GREEN, GREY, INK, LINE, MUTED, card_bar_css, esc,
+                      section, urgency_pill)
+from ui.map_panel import URGENCY_STYLE, render_map
+from ui.widgets import reports_table
 
 N_CARDS = 6  # two rows of three
 URGENCIES = ["Immediate", "ASAP", "Prioritize", "Schedule"]
@@ -72,7 +76,14 @@ def urgent(ctx: Ctx) -> None:
         st.caption(f"{len(waiting) - N_CARDS} more reports are waiting. See them all in the All reports tab.")
 
 
-# -- Map (Mass511 layout: filters on the left, map on the right) ----------------
+# -- Map: the map on the left (ui/map_panel.py), a bar chart of the bridges on the right --------
+
+PARTS = {"DECK": "Deck", "SUPER": "Superstructure", "SUB": "Substructure", "CHANNEL": "Channel / scour",
+         "CULVERT": "Culvert"}
+PART_COLOR = {"Deck": BAY_BLUE, "Superstructure": FOCUS, "Substructure": GREEN, "Channel / scour": "#8cc7a5",
+              "Culvert": GREY, "Other": "#b9b9b9"}
+NOT_STATED = "Not stated"
+
 
 @dataclass
 class Bridge:
@@ -93,6 +104,10 @@ class Bridge:
     def conflicts(self) -> int:
         return sum(len(c.conflicts) for c in self.cases)
 
+    @property
+    def part(self) -> str:
+        return PARTS.get((self.lead.lead.finding.component or "").upper(), "Other")
+
 
 def _bridges(cases: list[Case]) -> list[Bridge]:
     out: dict[str, Bridge] = {}
@@ -105,29 +120,68 @@ def _bridges(cases: list[Case]) -> list[Bridge]:
     return list(out.values())
 
 
-def _set_filter(name: str) -> None:
-    st.session_state["map_filter"] = None if st.session_state.get("map_filter") == name else name
-    st.session_state["map_focus"] = None
-
-
 def _clear_focus() -> None:
     st.session_state["map_focus"] = None
 
 
-def _filter_icons(bridges: list[Bridge]) -> None:
-    active = st.session_state.get("map_filter")
-    icons = [
-        ("Immediate", sum(b.urgency == "Immediate" for b in bridges)),
-        ("ASAP", sum(b.urgency == "ASAP" for b in bridges)),
-        ("Prioritize", sum(b.urgency == "Prioritize" for b in bridges)),
-        ("Conflicts", sum(b.conflicts > 0 for b in bridges)),
-    ]
-    cols = st.columns(len(icons))
-    for col, (name, n) in zip(cols, icons):
-        with col:
-            st.button(str(n), key=f"ico_{name}", type="primary" if active == name else "secondary",
-                      on_click=_set_filter, args=(name,), help=f"Show only {name.lower()} bridges")
-            st.markdown(f'<div class="ico-l">{esc(name)}</div>', unsafe_allow_html=True)
+def _toggle_conflicts() -> None:
+    st.session_state["map_conf_only"] = not st.session_state.get("map_conf_only", False)
+    _clear_focus()
+
+
+def _show_all() -> None:
+    st.session_state["map_conf_only"] = False
+    st.session_state["map_chart_ver"] = st.session_state.get("map_chart_ver", 0) + 1  # clears the chart's selection
+    _clear_focus()
+
+
+def _picked(event, name: str, fld: str) -> set[str]:
+    """Values clicked in the chart for one selection parameter."""
+    sel = (getattr(event, "selection", None) or {}).get(name) or []
+    if isinstance(sel, dict):
+        sel = [sel]
+    return {s.get(fld) for s in sel if isinstance(s, dict) and s.get(fld)}
+
+
+def _chart(bridges: list[Bridge], colors: dict, key: str):
+    """Stacked bars: one bar per urgency (the bridge count), split by the part of the bridge with the
+    most urgent finding. Click a bar to show only that urgency on the map; click the legend for a part."""
+    order = URGENCIES + ([NOT_STATED] if any(b.urgency is None for b in bridges) else [])
+    counts: dict[tuple[str, str], int] = {}
+    for b in bridges:
+        k = (b.urgency or NOT_STATED, b.part)
+        counts[k] = counts.get(k, 0) + 1
+    df = pd.DataFrame([{"urgency": u, "part": p, "bridges": n} for (u, p), n in counts.items()],
+                      columns=["urgency", "part", "bridges"])
+    totals = pd.DataFrame([{"urgency": u, "total": sum(n for (uu, _), n in counts.items() if uu == u)}
+                           for u in order])
+    parts = [p for p in PART_COLOR if p in set(df["part"])]
+    label_color = "{" + ",".join(f"'{u}':'{colors.get(u, GREY)}'" for u in order) + "}[datum.value]"
+
+    by_urg = alt.selection_point(name="urgency", fields=["urgency"])
+    by_part = alt.selection_point(name="part", fields=["part"], bind="legend")
+    x = alt.X("urgency:N", scale=alt.Scale(domain=order), title=None,
+              axis=alt.Axis(labelAngle=0, labelFontSize=13, labelFontWeight="bold", labelColor=alt.expr(label_color),
+                            labelPadding=8, ticks=False, domainColor=LINE))
+    bars = alt.Chart(df).mark_bar(size=46, stroke="#fff", strokeWidth=1, cursor="pointer").encode(
+        x=x,
+        y=alt.Y("sum(bridges):Q", title="Bridges",
+                axis=alt.Axis(tickMinStep=1, format="d", gridColor="#ececec", domain=False, titleColor=MUTED)),
+        color=alt.Color("part:N", scale=alt.Scale(domain=parts, range=[PART_COLOR[p] for p in parts]),
+                        legend=alt.Legend(title="Part of the bridge", orient="bottom", direction="horizontal",
+                                          columns=3, labelFontSize=12, titleFontSize=12, symbolType="square",
+                                          titleColor=MUTED, labelColor=INK)),
+        order=alt.Order("part:N"),
+        opacity=alt.condition(by_urg & by_part, alt.value(1.0), alt.value(0.25)),
+        tooltip=[alt.Tooltip("urgency:N", title="Urgency"), alt.Tooltip("part:N", title="Part"),
+                 alt.Tooltip("sum(bridges):Q", title="Bridges")],
+    ).add_params(by_urg, by_part)
+    labels = alt.Chart(totals).mark_text(dy=-9, fontSize=14, fontWeight="bold", color=INK).encode(
+        x=x, y=alt.Y("total:Q"), text="total:Q")
+    chart = (bars + labels).properties(height=300).configure_view(stroke=None).configure_axis(
+        labelFont="Noto Sans", titleFont="Noto Sans").configure_legend(labelFont="Noto Sans", titleFont="Noto Sans")
+    return st.altair_chart(chart, key=key, on_select=_clear_focus, selection_mode=["urgency", "part"],
+                           width="stretch")
 
 
 def _bridge_panel(b: Bridge) -> None:
@@ -154,56 +208,69 @@ def _critical(bridges: list[Bridge]) -> None:
     crit = [b for b in bridges if b.urgency == "Immediate"] or [b for b in bridges if b.urgency == "ASAP"]
     if not crit:
         return
-    st.markdown('<div class="ms-h">Critical information</div>', unsafe_allow_html=True)
     with st.container(key="crit"):
+        st.markdown('<div class="crit-h">Act first</div>', unsafe_allow_html=True)
         for b in crit[:4]:
             st.button(f"{b.lead.bdept} {b.lead.town} · {b.urgency}: {b.lead.lead.finding.element.lower()}",
                       key=f"crit_{b.sn}", type="tertiary", on_click=show_on_map, args=(b.sn,))
 
 
+def _map(ctx: Ctx, shown: list[Bridge], focus: str | None) -> None:
+    from ui.map_panel import _all_cases
+
+    ids = {c.report_id for b in shown for c in b.cases}
+    hidden = {c.report_id for c in ctx.cases if c.report_id not in ids}  # filtered out by the chart
+    cases = [c for c in ctx.cases if c.report_id in ids]
+    all_cases = [c for c in _all_cases() if c.report_id not in hidden]
+    render_map(cases, all_cases, focus=focus, height=560)
+
+
 def map_page(ctx: Ctx) -> None:
     every = _bridges(ctx.cases)
-    flt = st.session_state.get("map_filter")
-    shown = [b for b in every if flt is None or (b.conflicts > 0 if flt == "Conflicts" else b.urgency == flt)]
-    focus = st.session_state.get("map_focus")
     by_sn = {b.sn: b for b in every}
+    colors = {u: URGENCY_STYLE[u][0] for u in URGENCIES}  # the map's dot colours, so labels match the dots
+
+    left, right = st.columns([3, 2], gap="large")
+    with right:  # drawn first: the chart's selection filters the map
+        with st.container(key="mside"):
+            st.markdown('<div class="ms-h">Bridges by urgency</div>', unsafe_allow_html=True)
+            event = _chart(every, colors, key=f"mchart_{ctx.district}_{st.session_state.get('map_chart_ver', 0)}")
+            urg, parts = _picked(event, "urgency", "urgency"), _picked(event, "part", "part")
+            conf_only = st.session_state.get("map_conf_only", False)
+            n_conf = sum(b.conflicts > 0 for b in every)
+            n_deck = sum(b.part == "Deck" for b in every)
+            st.button(f"⚠ {n_conf} bridge{'s' if n_conf != 1 else ''} with conflicts in the records"
+                      + (" · showing only these" if conf_only else " · show only these"),
+                      key="map_conf", type="primary" if conf_only else "secondary", width="stretch",
+                      on_click=_toggle_conflicts, disabled=not n_conf and not conf_only)
+            if n_deck:
+                st.caption(f"{n_deck} bridge{'s' if n_deck != 1 else ''} with a deck finding: deck concrete and "
+                           "joint work can't start before April 1 (winter ban).")
+
+    shown = [b for b in every
+             if (not urg or (b.urgency or NOT_STATED) in urg) and (not parts or b.part in parts)
+             and (not conf_only or b.conflicts > 0)]
+    focus = st.session_state.get("map_focus")
     if focus not in by_sn:
         focus = None
     elif focus not in {b.sn for b in shown}:
         shown.append(by_sn[focus])
 
-    left, right = st.columns([2, 3], gap="large")
-    with left:
-        with st.container(key="mside"):
-            st.markdown('<div class="ms-h">What are you looking for?</div>', unsafe_allow_html=True)
-            _filter_icons(every)
-            if flt:
-                st.button(f"Showing {flt.lower()} only · show all", key="map_all", type="tertiary",
-                          on_click=_set_filter, args=(flt,))
-            if focus:
-                _bridge_panel(by_sn[focus])
-            else:
-                _critical(every)
-                st.caption(f"{len(shown)} bridges on the map. Click a dot to see its reports. "
-                           "A dashed red ring means a report conflicts with other records.")
     with right:
-        points = [{
-            "id": b.sn, "report": b.lead.report_id, "lat": b.lat, "lon": b.lon,
-            "color": URGENCY_COLOR[b.urgency], "urgency": b.urgency or "Urgency not stated",
-            "bdept": b.lead.bdept, "town": b.lead.town, "place": b.lead.place, "conflicts": b.conflicts,
-        } for b in shown]
-        res = bridge_map(points, focus, view_key=f"{ctx.district}|{flt}|{focus}", height=620, key="bridge_map")
-        legend = " ".join(f'<span><span class="dot" style="background:{URGENCY_COLOR[u]}"></span>{u}</span>'
-                          for u in URGENCIES)
-        st.markdown(f'<div class="map-legend">{legend}<span class="ring">Dashed ring: conflict</span></div>',
-                    unsafe_allow_html=True)
-    if getattr(res, "open", None):
-        open_report(res.open)
-        st.rerun()
-    sel = getattr(res, "select", None)
-    if sel and sel != focus:
-        st.session_state["map_focus"] = sel
-        st.rerun()
+        filtered = bool(urg or parts or conf_only)
+        if filtered:
+            what = ", ".join(sorted(urg) + sorted(parts) + (["with conflicts"] if conf_only else []))
+            st.button(f"Showing {len(shown)} of {len(every)} bridges ({what}) · show all", key="map_all",
+                      type="tertiary", on_click=_show_all)
+        if focus:
+            _bridge_panel(by_sn[focus])
+        else:
+            _critical(shown)
+            st.caption(f"{len(shown)} bridges on the map. Click a bar to show one urgency, "
+                       "click a dot to open its report.")
+
+    with left:
+        _map(ctx, shown, focus)
 
 
 # -- All reports -----------------------------------------------------------------

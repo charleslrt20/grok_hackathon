@@ -40,13 +40,9 @@ def _flag_box(f: Flag) -> str:
 
 
 def _header(ctx: Ctx, c: Case) -> None:
-    back, onmap, _ = st.columns([1, 2, 5], vertical_alignment="center")
-    if back.button("← Back", key="back"):
+    if st.button("← Back", key="back"):
         close_report()
         st.rerun()
-    if coords(c.lead.structure_number):
-        onmap.button("📍 Show this bridge on the map", key="rv_map", type="tertiary",
-                     on_click=show_on_map, args=(c.lead.structure_number,))
     r = c.report
     owner = f"{c.lead.owner}" + (f" · District {int(c.lead.district)}" if c.lead.district and c.lead.district.isdigit() else "")
     st.markdown(
@@ -55,6 +51,9 @@ def _header(ctx: Ctx, c: Case) -> None:
               {"· structure " + esc(c.lead.structure_number) if c.lead.structure_number else ""} · {tag(c.label)}</div>""",
         unsafe_allow_html=True,
     )
+    if coords(c.lead.structure_number):
+        st.button("📍 Show this bridge on the map", key="rv_map", type="tertiary",
+                  on_click=show_on_map, args=(c.lead.structure_number,))
     if r and r.extraction_status == "failed":
         st.error("This report could not be read automatically. Read it by hand before acting on it.")
     if c.conflicts:

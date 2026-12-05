@@ -13,6 +13,7 @@ st.set_page_config(page_title="Bridge Inspection Triage", page_icon="🌉", layo
 
 from ui import assistant, home, impact, pages, review, state  # noqa: E402 - set_page_config must run first
 from ui.theme import esc, inject  # noqa: E402
+from ui.widgets import nav_drawer  # noqa: E402
 
 inject()
 
@@ -52,10 +53,12 @@ with st.container(key="mgstrip"):
 
 with st.container(key="bluebar"):
     menu, _, dist, name = st.columns([2, 4, 2, 3], vertical_alignment="center")
-    with menu:
-        with st.popover("☰  Menu"):
-            for label in [*MAIN, *MORE]:
-                st.button(label, key=f"menu_{label}", width="stretch", on_click=go, args=(label,))
+    with menu:  # slides a panel of every page in from the left (ui/widgets.py: nav_drawer)
+        nav = nav_drawer([("Main pages", list(MAIN)), ("More", list(MORE))],
+                         st.session_state.get("page", "Most urgent"), key="nav")
+        if getattr(nav, "go", None):
+            go(nav.go)
+            st.rerun()
     district = dist.selectbox("District", list(state.DISTRICTS), key="district",
                               label_visibility="collapsed") or "D6 Boston"
     name.text_input("Engineer", key="engineer", placeholder="Your name, to sign off",
