@@ -1,6 +1,8 @@
-"""Command line: python -m triage.cli extract [--refresh] [--file PATH] | eval [--refresh]
+"""Command line: python -m triage.cli extract [--refresh] [--file PATH] | run [--offline] | eval [--refresh]
 
 extract  runs Grok over every inspection report (cached in data/cache/), prints one line per file.
+run      extracts (cached), checks, plans, ranks and explains, then saves the run for the app.
+         --offline uses no Grok: cached extractions, the parser for SIMULATED text reports, templates.
 eval     compares Grok's findings with the deterministic parser on the SIMULATED reports
          (scans against their text twin) and records the totals as an "eval" audit event.
 """
@@ -10,7 +12,7 @@ import sys
 
 from triage.grok import get_client
 from triage.paths import safe_path
-from triage.pipeline import evaluate, extract_all, report_files
+from triage.pipeline import evaluate, extract_all, report_files, run, run_summary
 from triage.store import get_store
 
 
@@ -25,6 +27,22 @@ def cmd_extract(args) -> int:
     findings = sum(len(r.findings) for r in reports)
     print(f"{len(reports)} reports, {findings} findings; status {statuses}")
     return 0 if statuses["failed"] == 0 else 1
+
+
+def cmd_run(args) -> int:
+    client = None if args.offline else get_client()
+    reports = extract_all(client, report_files())
+    result = run(client, reports, explain_top=args.explain_top)
+    store = get_store()
+    run_id = store.save_run(result)
+    s = run_summary(result)
+    print(f"store={store.name} run_id={run_id} reports={s['reports']} (queue {s['queue_reports']}) "
+          f"findings={s['findings']} drafts={s['drafts']} conflicts={s['conflicts']} failed={s['failed_reports']}")
+    for d in result.drafts[:10]:
+        f = d.finding
+        print(f"  {d.bdept or '?':9} {f.element[:22]:22} {f.severity or '-':8} {f.urgency or '-':10} "
+              f"{d.crew or '-':14} {d.earliest_start or '-'}  {', '.join(d.rank_reasons)}")
+    return 0
 
 
 def cmd_eval(args) -> int:
@@ -57,6 +75,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--refresh", action="store_true", help="ignore the cache and call Grok again")
     p.add_argument("--file", help="one PDF, relative to data/ or absolute (must be inside data/)")
     p.set_defaults(func=cmd_extract)
+    p = sub.add_parser("run", help="full run, saved to the store for the app")
+    p.add_argument("--offline", action="store_true", help="no Grok calls at all")
+    p.add_argument("--explain-top", type=int, default=30, help="how many top items Grok explains")
+    p.set_defaults(func=cmd_run)
     p = sub.add_parser("eval", help="Grok vs the deterministic parser on SIMULATED reports")
     p.add_argument("--refresh", action="store_true")
     p.set_defaults(func=cmd_eval)

@@ -103,3 +103,60 @@ def test_element_key_normalizes_plurals_and_case():
 
     assert element_key(" Piers ") == element_key("pier")
     assert element_key("Deck Joints") == element_key("deck joint")
+
+
+# -- D1: full run -------------------------------------------------------------------------------
+
+ROUTINE = BRIDGES_DIR / "docs" / "SIMULATED_inspection_reports" / "B-16-117_3HF_Boston_routine_2023-10-15.pdf"
+PRIOR_DIR = BRIDGES_DIR / "docs" / "SIMULATED_inspection_reports_prior"
+
+
+def _parsed(*paths):
+    from triage.extract.simparse import parse_simulated
+
+    return [parse_simulated(p) for p in paths]
+
+
+@needs_data
+def test_is_queue_report():
+    from triage.pipeline import is_queue_report, parse_simulated
+
+    prior = parse_simulated(next(PRIOR_DIR.glob("*.pdf")))
+    special, = _parsed(SPECIAL)
+    assert is_queue_report(special) and not is_queue_report(prior)
+
+
+@needs_data
+def test_run_ranks_and_cites(tmp_path):
+    from triage.pipeline import run
+    from triage.config import URGENCY_RANK
+
+    reports = _parsed(SPECIAL, ROUTINE)
+    result = run(None, reports)  # no client: template explanations, no Grok
+    assert result.drafts, "expected draft work orders"
+    ranks = [URGENCY_RANK.get(d.finding.urgency or "", 0) for d in result.drafts]
+    assert ranks[0] == max(ranks)
+    for d in result.drafts:
+        assert d.finding.citation.file
+        assert not (d.finding.severity == "Minor" and d.finding.urgency == "Schedule")
+    pier = [d for d in result.drafts if d.finding.report_id == SPECIAL.stem and d.finding.element == "Piers"]
+    assert pier and any(fl.level == "conflict" for fl in pier[0].flags)
+    assert result.flags and all(fl.sources for fl in result.flags if fl.level == "conflict")
+
+
+@needs_data
+def test_run_logs_fired_checks():
+    from triage.pipeline import run
+    from triage.store import get_store
+
+    run(None, _parsed(SPECIAL, ROUTINE))
+    assert get_store().events("check_fired")
+
+
+@needs_data
+def test_offline_extract_uses_parser_without_grok(tmp_path):
+    from triage.pipeline import extract_all
+
+    r = extract_all(None, [SPECIAL, SCAN], store=LocalStore(tmp_path / "s"))
+    assert r[0].extraction_status == "fallback" and r[0].findings
+    assert r[1].extraction_status == "failed"

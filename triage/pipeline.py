@@ -1,23 +1,26 @@
 """The pipeline: extract every report (cached), then check, plan, explain and rank.
 
-This file holds the extraction half (Task A5) and the accuracy eval. Extractions are cached
+This file holds the extraction (Task A5), the full run (Task D1) and the accuracy eval. Extractions are cached
 in the store keyed on (report_id, sha256 of the PDF, PROMPT_VERSION), so a second run makes
 no Grok calls unless the file or the prompt changed.
 """
 
 import hashlib
+import importlib
 import re
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from triage.config import PROMPT_VERSION
+from triage.audit import log_event
+from triage.config import AS_OF, PROMPT_VERSION
 from triage.extract.grok_extract import _empty_report, _label_and_kind, extract_report, extract_scanned
 from triage.extract.pages import is_scanned
 from triage.extract.simparse import parse_simulated
-from triage.models import Report
+from triage.models import DraftWorkOrder, Flag, Report, RunResult
 from triage.paths import BRIDGES_DIR, safe_path
+from triage.preview import basic_draft, basic_rank
 from triage.store import Store, get_store
 
 REPORT_FOLDERS = (
@@ -51,6 +54,11 @@ def _extract_one(client, path: Path, refresh: bool, store: Store) -> tuple[Repor
         cached = store.get_extraction(path.stem, sha, PROMPT_VERSION)
         if cached is not None:
             return cached, "cache"
+    if client is None:  # offline: no Grok, same fallback rules as a Grok failure
+        label, kind = _label_and_kind(path)
+        if path.parent.name.startswith("SIMULATED_inspection_reports"):
+            return parse_simulated(path).model_copy(update={"extraction_status": "fallback"}), "fallback"
+        return _empty_report(path, label, kind, "ocr" if "SCANNED" in path.name else "text", "failed"), "failed"
     try:
         report = extract_scanned(client, path) if is_scanned(path) else extract_report(client, path)
     except Exception as exc:  # a bad file must never stop the run
@@ -79,6 +87,105 @@ def extract_all(client, files: list[Path], refresh: bool = False, store: Store |
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         return list(pool.map(work, files))
+
+
+# -- full run (Task D1): check, plan (with cost), rank, explain ----------------------------------------
+
+# Prior reports are comparison sources only; scans are the "read from paper" demo set and are
+# not queued, so their findings are not doubled with their text twins.
+QUEUE_FOLDERS = ("SIMULATED_inspection_reports", "PUBLIC_inspection_reports")
+EXPLAIN_TOP = 30  # Grok explains the top items; the rest get the template sentence
+EXPLAIN_WORKERS = 8
+
+
+def is_queue_report(r: Report) -> bool:
+    return Path(r.file).parent.name in QUEUE_FOLDERS
+
+
+def _optional(module: str, name: str):
+    """A teammate's function if it has landed, else None (so the run works at every stage)."""
+    try:
+        return getattr(importlib.import_module(module), name)
+    except (ImportError, AttributeError):
+        return None
+
+
+def _flag_key(fl: Flag) -> tuple:
+    return (fl.check, fl.level, fl.message, fl.report_id, fl.finding_id)
+
+
+def _safe(fn, what: str, default=None):
+    try:
+        return fn()
+    except Exception as exc:  # one bad item must not stop the run
+        _log(f"WARNING: {what} failed: {exc!r}")
+        return default
+
+
+def run(client, reports: list[Report], explain_top: int = EXPLAIN_TOP) -> RunResult:
+    """Checks, drafts, costs, ranking and explanations for every queue report.
+    `client=None` runs without Grok (template explanations). Never raises for one bad item."""
+    run_report_checks = _optional("triage.checks", "run_report_checks")
+    check_work_orders = _optional("triage.checks", "check_work_orders")
+    draft_for = _optional("triage.planning", "draft_for")
+    explain = _optional("triage.explain", "explain")
+    template = _optional("triage.explain", "template_explanation")
+    rank = _optional("triage.ranking", "rank")
+
+    drafts: list[DraftWorkOrder] = []
+    flags: dict[tuple, Flag] = {}
+    for r in (r for r in reports if is_queue_report(r)):
+        report_flags = _safe(lambda: run_report_checks(r, reports), f"checks on {r.report_id}", []) if run_report_checks else []
+        for fl in report_flags:
+            flags.setdefault(_flag_key(fl), fl)
+
+        for f in r.findings:
+            if f.severity == "Minor" and f.urgency == "Schedule":
+                continue  # shown only as a count per bridge
+            d = _safe(lambda: draft_for(f, r), f"draft for {f.finding_id}") if draft_for else None
+            d = d or basic_draft(f, r)
+            extra = [fl for fl in report_flags if fl.finding_id in (None, f.finding_id)]
+            covered: list[str] = []
+            if check_work_orders and d.structure_number:
+                wo_flags, covered = _safe(
+                    lambda: check_work_orders(f, d.structure_number, d.work_type), f"work orders for {f.finding_id}", ([], [])
+                )
+                extra += [fl.model_copy(update={"report_id": r.report_id, "finding_id": f.finding_id}) for fl in wo_flags]
+            # Hours and cost come from draft_for (Task C2 wires costs.py into it).
+            d = d.model_copy(update={"flags": d.flags + extra, "covered_by": d.covered_by or covered})
+            for fl in d.flags:
+                flags.setdefault(_flag_key(fl), fl)
+            drafts.append(d)
+
+    ranked = (_safe(lambda: rank(drafts), "rank") if rank else None) or basic_rank(drafts)
+
+    def sentence(i: int, d: DraftWorkOrder) -> DraftWorkOrder:
+        text = ""
+        if explain and client is not None and i < explain_top:
+            text = _safe(lambda: explain(client, d), f"explain {d.item_id}", "")
+        if not text and template:
+            text = _safe(lambda: template(d), f"template {d.item_id}", "")
+        return d.model_copy(update={"explanation": text or d.explanation})
+
+    with ThreadPoolExecutor(max_workers=EXPLAIN_WORKERS) as pool:
+        ranked = list(pool.map(sentence, range(len(ranked)), ranked))
+
+    for fl in flags.values():
+        log_event("check_fired", check=fl.check, level=fl.level, report_id=fl.report_id,
+                  finding_id=fl.finding_id, message=fl.message)
+    return RunResult(as_of=AS_OF, reports=reports, flags=list(flags.values()), drafts=ranked)
+
+
+def run_summary(result: RunResult) -> dict:
+    queue = [r for r in result.reports if is_queue_report(r)]
+    return {
+        "reports": len(result.reports),
+        "queue_reports": len(queue),
+        "findings": sum(len(r.findings) for r in queue),
+        "drafts": len(result.drafts),
+        "conflicts": sum(fl.level == "conflict" for fl in result.flags),
+        "failed_reports": sum(r.extraction_status == "failed" for r in result.reports),
+    }
 
 
 # -- accuracy eval: Grok vs the deterministic parser ------------------------------------------
