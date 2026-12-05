@@ -11,7 +11,7 @@ import streamlit as st
 st.set_page_config(page_title="Bridge Inspection Triage", page_icon="🌉", layout="wide",
                    initial_sidebar_state="collapsed")
 
-from ui import assistant, home, impact, letters, pages, review, state  # noqa: E402 - set_page_config must run first
+from ui import actions, assistant, home, impact, letters, pages, review, state  # noqa: E402 - set_page_config must run first
 from ui.theme import esc, inject  # noqa: E402
 from ui.widgets import nav_drawer  # noqa: E402
 
@@ -26,6 +26,7 @@ MAIN = {"Most urgent": home.urgent, "Map": home.map_page, "All reports": home.al
 MORE = {
     "Work orders": pages.work_orders,
     "Conflicts": pages.reports_to_check,
+    "Do these together": actions.groups_page,
     "Read a new report": pages.read_new,
     "Memo to the Director": letters.director_memo,
     "Letters to towns": letters.town_letters,

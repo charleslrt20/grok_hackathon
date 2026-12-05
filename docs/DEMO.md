@@ -45,6 +45,19 @@ streamlit run dashboard.py
 
 **2:45–3:00 · Why it's adoptable.** "On all the reports, Grok matched **X of Y** findings (eval). It runs on one laptop: state is plain files on this machine, and only report text and page images go to Grok. Every model call, check and sign-off is logged, every draft waits for the engineer, and nothing is sent without them."
 
+## Next steps panel (dashboard.py), about 40 seconds, use instead of or after Sign-off
+
+Open B-16-117 (Most urgent, 2nd card). Under the report page on the right is **Next steps**. It only offers the actions that fit the finding. The facts show at once with sources; Grok writes the wording only when you click, and the result is cached until the records or the sign-off change. Nothing is sent: drafts are editable and copyable.
+
+1. **Find a way forward** (shown only for blocked urgent work): what's blocking it (no capacity for 12 weeks, from the crew calendar), what we can do next (ask District 1 about capacity, check the open work order), then **Draft the request**.
+2. **Ask the inspector** (shown only when the report has a conflict): both values side by side with sources, then **Draft the email**. It never says which record is right and has no email address.
+3. **What am I missing?**: Ready to hand over, Needs information, or Needs engineer review, with every check listed. Approve the finding and watch the status update. Cost never blocks.
+4. **Bridge story**: the Oct 15 routine report, then the Dec 3 special, with the substructure change marked as a *recorded* change, plus work orders and open questions.
+5. **Prepare my call**: who to call (a role, never an invented name), the answer needed, three questions, and the pages to have ready.
+6. **More → Do these together**: jobs for the same crew within a few km (straight-line, not road), with a start that delays no urgent job. Approved and draft jobs are labelled. Suggestions only.
+
+If Grok is down, each action shows a template draft built from the same records, with a **Try Grok again** button.
+
 ## If something breaks
 
 - **Grok or Wi-Fi down:** the queue, B-16-117 and the flood flag come from the saved run and need no network. The memo and letters fall back to templates (the page says so). Skip Read a new report and go straight to the eval number.

@@ -41,7 +41,7 @@ DISTRICT_FILTERS = {
     "Towns": lambda d: d.owner == "Town",
     "All": lambda d: True,
 }
-PAGES = ["Most urgent", "Map", "All reports", "Work orders", "Conflicts", "Read a new report", "Memo to the Director", "Letters to towns", "Impact"]
+PAGES = ["Most urgent", "Map", "All reports", "Work orders", "Conflicts", "Do these together", "Read a new report", "Memo to the Director", "Letters to towns", "Impact"]
 
 SITE_GUIDE = """\
 THE APP (Bridge Inspection Triage, a prototype for MassDOT District Bridge Engineers):
@@ -50,14 +50,17 @@ the engineer must type a name before any sign-off.
 - Tabs: "Most urgent" (cards of the reports that need action first; "Review this report" opens one), \
 "Map" (bridges by urgency), "All reports" (searchable table of every report).
 - "More" menu: "Work orders" (approved drafts, cost by crew, CSV download in the district's format), \
-"Conflicts" (reports whose numbers disagree with other records), "Read a new report" (Grok reads a scanned \
+"Conflicts" (reports whose numbers disagree with other records), "Do these together" (jobs for the \
+same crew at nearby bridges that might share one visit; straight-line distance, suggestions only), "Read a new report" (Grok reads a scanned \
 PDF live and drafts work orders), "Memo to the Director" (Grok drafts a cited one-page memo to the District \
 Highway Director from the approved or most urgent work orders), "Letters to towns" (Grok drafts a notice to the \
 town that owns a bridge, with a Municipal Small Bridge Program eligibility check: town-owned, span 10-20 ft), "Impact" (time and cost savings for the pitch).
 - Opening a report shows a step-by-step review: 1) the finding and the cited page of the PDF with the quote \
 highlighted, 2) checks that fired (conflicts, warnings), 3) the proposed work (work type, crew, earliest \
 start, editable), 4) cost range from real MassDOT bid prices, 5) sign-off: Approve, Edit or Reject (reject \
-needs a reason). "Next urgent report" moves on. Nothing is final until an engineer signs.
+needs a reason). Beside the report page, a "Next steps" panel offers: Find a way forward (blocked urgent \
+work), Ask the inspector (draft email about a conflict), What am I missing? (hand-over readiness), Bridge story \
+(timeline), Prepare my call (one-minute briefing). "Next urgent report" moves on. Nothing is final until an engineer signs.
 
 HOW THE PIPELINE WORKS: Read (Grok extracts findings with a quote and page; code verifies the quote) -> \
 Check (deterministic cross-checks: identity, report vs NBI inventory, report vs itself, FHWA inspection \

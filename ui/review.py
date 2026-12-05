@@ -8,6 +8,7 @@ from triage.audit import make_decision, record_decision
 from triage.models import Citation, DraftWorkOrder, Flag
 from triage.paths import safe_path
 from triage.viewer import highlight_page
+from ui import actions
 from ui.geo import coords
 from ui.state import (Case, Ctx, close_report, district_crews, money, open_report, show_on_map,
                       where, work_types)
@@ -267,3 +268,4 @@ def render(ctx: Ctx, report_id: str) -> None:
 
     with right:
         _page_image(d)
+        actions.panel(ctx, c, d)

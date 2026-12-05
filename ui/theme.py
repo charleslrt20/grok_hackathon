@@ -274,6 +274,12 @@ button[data-variant="segmented_control"][data-selected="true"] {{ background:{MU
 .c-date {{ white-space:nowrap; }}
 /* room at the bottom so the Ask Grok bubble never covers the last row */
 .block-container {{ padding-bottom: 7rem; }}
+/* Next steps panel (ui/actions.py) */
+.st-key-panel_next {{ background:#fff; border:1px solid var(--line); border-top:6px solid var(--accent); padding:1rem 1.2rem;
+  margin-top:1rem; }}
+.act-row {{ border-left:3px solid var(--line); padding:.35rem .7rem; margin:.35rem 0; line-height:1.45; }}
+.act-row .src {{ margin-bottom:0; }}
+.act-sum {{ background:{BAY_BLUE_LIGHTEST}; border-left:4px solid var(--accent); padding:.7rem .9rem; margin:.5rem 0; }}
 [data-testid="stButtonGroup"] > div:has(> button[data-variant="pills"]) {{ gap:.45rem; flex-wrap:wrap; }}
 </style>
 """
