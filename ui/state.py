@@ -214,3 +214,10 @@ def open_report(report_id: str, item_id: str | None = None) -> None:
 
 def close_report() -> None:
     st.session_state.pop("open_report", None)
+
+
+def show_on_map(structure_number: str | None) -> None:
+    """Switch to the Map tab, zoomed on this bridge."""
+    st.session_state["map_focus"] = structure_number
+    st.session_state["page"] = "Map"
+    close_report()

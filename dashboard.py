@@ -3,7 +3,7 @@
 Run: streamlit run dashboard.py
 A front end over the same saved run as app.py (python -m triage.cli run). Sign-offs go
 through triage.audit, so they show up in app.py and in the audit log too.
-Styled with the Commonwealth's Mayflower design system (see ui/theme.py).
+Styled after mass.gov (Mayflower design system) and Mass511's map (see ui/theme.py).
 """
 
 import streamlit as st
@@ -36,20 +36,46 @@ def go(page: str) -> None:
     state.close_report()
 
 
-# -- header band --------------------------------------------------------------
-with st.container(key="topbar"):
-    brand, dist, name = st.columns([5, 2, 3])
+LOGO = ("<svg viewBox='0 0 48 48' width='46' height='46' aria-hidden='true'><circle cx='24' cy='24' r='22' "
+        "fill='#fff' stroke='#707070' stroke-width='2'/><path d='M8 30 Q24 12 40 30' fill='none' stroke='#388557' "
+        "stroke-width='3'/><path d='M7 30h34M14 30v-6M20 30v-10M28 30v-10M34 30v-6' stroke='#388557' "
+        "stroke-width='2.5'/></svg>")
+
+
+def search_go() -> None:
+    go("All reports")
+
+
+# -- header: the Mass.gov layout (black strip, blue menu bar, grey brand bar, green banner, grey tabs) --
+with st.container(key="mgstrip"):
+    st.markdown("A prototype built for MassDOT bridge engineers. Not an official Commonwealth of Massachusetts website.")
+
+with st.container(key="bluebar"):
+    menu, _, dist, name = st.columns([2, 4, 2, 3], vertical_alignment="center")
+    with menu:
+        with st.popover("☰  Menu"):
+            for label in [*MAIN, *MORE]:
+                st.button(label, key=f"menu_{label}", width="stretch", on_click=go, args=(label,))
     district = dist.selectbox("District", list(state.DISTRICTS), key="district",
                               label_visibility="collapsed") or "D6 Boston"
     name.text_input("Engineer", key="engineer", placeholder="Your name, to sign off",
                     label_visibility="collapsed")
-    brand.markdown(
-        f"""<div class="tb-kicker">Prototype for MassDOT bridge engineers</div>
-            <div class="tb-title">Bridge Inspection Triage</div>
-            <div class="tb-sub">{esc(state.DISTRICT_LONG[district])} · as of {esc(state.nice_date(run.as_of))}
-              {"· preview run" if is_preview else ""}</div>""",
+
+with st.container(key="mghead"):
+    brand, box, btn = st.columns([6, 4, 1.3], gap=None, vertical_alignment="center")
+    brand.markdown(f'<div class="mg-brand">{LOGO}<span>Bridge Triage</span></div>', unsafe_allow_html=True)
+    box.text_input("Search", key="search", placeholder="Search bridge number or town",
+                   label_visibility="collapsed", on_change=search_go)
+    btn.button("Search  🔍", key="search_btn", on_click=search_go, width="stretch")
+
+with st.container(key="banner"):
+    st.markdown(
+        f"""<div class="mg-title">Bridge Inspection Triage <small>({esc(state.DISTRICT_LONG[district])})</small></div>
+            <div class="mg-sub">New inspection reports as of {esc(state.nice_date(run.as_of))}{" (preview run)" if is_preview else ""}:
+              what is urgent, what changed, what conflicts. An engineer signs off every work order.</div>""",
         unsafe_allow_html=True,
     )
+    st.button("Read a new report  ▸", key="banner_read", on_click=go, args=("Read a new report",))
 ctx = state.build(store, run_id, run, is_preview, district)
 
 # -- tab bar ------------------------------------------------------------------

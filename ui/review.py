@@ -8,7 +8,9 @@ from triage.audit import make_decision, record_decision
 from triage.models import Citation, DraftWorkOrder, Flag
 from triage.paths import safe_path
 from triage.viewer import highlight_page
-from ui.state import Case, Ctx, close_report, district_crews, money, open_report, where, work_types
+from ui.geo import coords
+from ui.state import (Case, Ctx, close_report, district_crews, money, open_report, show_on_map,
+                      where, work_types)
 from ui.theme import MUTED, URGENCY_DOT, esc, section, tag, urgency_pill
 
 CATEGORIES = ["Emergency", "Repair", "Preventive", "Routine"]
@@ -38,9 +40,13 @@ def _flag_box(f: Flag) -> str:
 
 
 def _header(ctx: Ctx, c: Case) -> None:
-    if st.button("← Back", key="back"):
+    back, onmap, _ = st.columns([1, 2, 5], vertical_alignment="center")
+    if back.button("← Back", key="back"):
         close_report()
         st.rerun()
+    if coords(c.lead.structure_number):
+        onmap.button("📍 Show this bridge on the map", key="rv_map", type="tertiary",
+                     on_click=show_on_map, args=(c.lead.structure_number,))
     r = c.report
     owner = f"{c.lead.owner}" + (f" · District {int(c.lead.district)}" if c.lead.district and c.lead.district.isdigit() else "")
     st.markdown(
