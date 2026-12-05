@@ -1,6 +1,7 @@
 # Grok API (OpenAI-compatible: base_url="https://api.x.ai/v1")
 openai>=1.40
 python-dotenv>=1.0
+httpx>=0.27        # imported directly by tests (newer openai no longer pulls it in)
 pydantic>=2.7      # data contract + Grok JSON validation
 
 # Reading the datasets
