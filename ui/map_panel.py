@@ -303,7 +303,7 @@ def map_points(cases, in_view: bool = True, skip: set[str] = frozenset()) -> lis
         done = not c.pending
         conflict_kinds = sorted({fl.check for fl in c.conflicts})
         p = {
-            "report_id": c.report_id,
+            "report_id": c.report_id, "sn": sn, "component": (f.component or "").upper(),
             "lat": where["lat"], "lon": where["lon"],
             "urgency_key": c.urgency, "done": done, "cls": where["cls"],
             # Open findings view: filled in its urgency colour; hollow once every finding is signed

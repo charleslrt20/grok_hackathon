@@ -241,7 +241,10 @@ button[data-variant="segmented_control"][data-selected="true"] {{ background:{MU
 .st-key-crit {{ border-left:8px solid {RED}; background:#fff; padding:.8rem 1rem; box-shadow: 0 .25rem .5rem rgba(0,0,0,.1); gap:.5rem;
   margin-top:.4rem; }}
 .crit-h {{ font-size:.8rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:{RED}; }}
-.st-key-map_conf button p {{ font-size:.95rem; }}
+.st-key-mfilters {{ background:{SECTION}; padding:.7rem 1rem .4rem; border-top:4px solid var(--accent); margin-bottom:.3rem; }}
+.st-key-mfilters label p {{ font-size:.78rem !important; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+  color:{MUTED}; }}
+.st-key-mfilters button[data-testid^="stBaseButton-pills"] {{ font-size:.85rem; min-height:1.9rem; padding:.1rem .65rem; }}
 .st-key-crit button {{ color:{INK} !important; font-size:1.05rem; font-weight:600; }}
 .st-key-panel_mapsel {{ border-top:6px solid var(--accent); margin-top:.6rem; }}
 .ms-rep {{ font-size:.95rem; margin-top:.5rem; padding-top:.5rem; border-top:1px solid var(--line); }}

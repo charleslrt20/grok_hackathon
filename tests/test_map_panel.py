@@ -154,3 +154,18 @@ def test_other_districts_keep_their_priority_lighter_and_say_where():
     assert len(layers["other_districts"]["data"]) == 1
     assert len(layers["nbi"]["data"]) == 199  # the bridge is not drawn twice
     assert layers["other_districts"]["pickable"] and "cases" in layers  # hover only; clicks read "cases"
+
+
+@needs_data
+def test_live_map_payload_is_json_and_counts_parts():
+    """The live map's browser data: plain JSON, each dot knows its part of the bridge, a stable fit key."""
+    import json
+
+    from ui.live_map import payload
+
+    case = Case(REPORT.report_id, REPORT, [DRAFT], [FLAG], 0)
+    data = payload([case], [case], FINDINGS, None, False, 600)
+    json.dumps(data)
+    assert len(data["points"]) == 1 and data["points"][0]["part"] in data["parts"]
+    assert data["view_key"] == payload([case], [case], CONDITION, None, False, 600)["view_key"]  # colour switch: no fly
+    assert payload([case], [case], FINDINGS, data["points"][0]["sn"], False, 600)["view"]["zoom"] == 13.5
