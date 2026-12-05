@@ -115,8 +115,10 @@ def _empty_report(path: Path, label: str, kind: str, source: str, status: str) -
     )
 
 
-def extract_report(client, path: Path, pages: list[str] | None = None, source: str = "text") -> Report:
-    """Extract one report with Grok. Never raises for a Grok failure: SIMULATED text reports
+def extract_report(
+    client, path: Path, pages: list[str] | None = None, source: str = "text", model: str | None = None
+) -> Report:
+    """Extract one report with Grok (model: default GROK_MODEL). Never raises for a Grok failure: SIMULATED text reports
     fall back to the deterministic parser, anything else comes back with extraction_status="failed"."""
     path = safe_path(path)
     label, kind = _label_and_kind(path)
@@ -132,6 +134,7 @@ def extract_report(client, path: Path, pages: list[str] | None = None, source: s
                     {"role": "user", "content": _chunk_message(pages[start : start + CHUNK_PAGES], start + 1)},
                 ],
                 ExtractionOut,
+                model=model,
                 audit={
                     "file": file,
                     "pages": f"{start + 1}-{min(start + CHUNK_PAGES, len(pages))}",
@@ -227,13 +230,13 @@ def _transcribe_page(client, path: Path, page: int, model: str) -> str:
     return out.text
 
 
-def transcribe_scanned(client, path: Path) -> list[str]:
+def transcribe_scanned(client, path: Path, model: str | None = None, workers: int = TRANSCRIBE_WORKERS) -> list[str]:
     """One Grok vision call per page, pages in parallel; returns transcripts (index 0 = page 1).
     Raises GrokError if any page fails twice."""
     path = safe_path(path)
-    model = os.environ.get("GROK_VISION_MODEL") or os.environ.get("GROK_MODEL", DEFAULT_MODEL)
+    model = model or os.environ.get("GROK_VISION_MODEL") or os.environ.get("GROK_MODEL", DEFAULT_MODEL)
     pages = range(1, len(page_texts(path)) + 1)
-    with ThreadPoolExecutor(max_workers=TRANSCRIBE_WORKERS) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(lambda n: _transcribe_page(client, path, n, model), pages))
 
 

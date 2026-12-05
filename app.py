@@ -17,6 +17,7 @@ from triage.models import Citation, Decision, DraftWorkOrder, Flag, RunResult
 from triage.preview import build_preview_run, preview_store
 from triage.store import Store, get_store
 from triage.viewer import highlight_page
+from triage.live_ui import render_live_tab
 
 BANNER = "SIMULATED findings: synthetic hackathon data, not real bridge conditions."
 LABEL_COLOR = {"PUBLIC": "green", "DERIVED": "blue", "SIMULATED": "orange"}
@@ -170,7 +171,9 @@ m[2].metric("Conflicts", sum(f.level == "conflict" for f in report_flags))
 m[3].metric("Reports not to trust", len(untrusted))
 m[4].metric("Signed off", f"{sum(d.item_id in decisions for d in drafts)} / {len(drafts)}")
 
-tab_queue, tab_reports, tab_audit = st.tabs(["Action queue", "Reports to check", "Audit and export"])
+tab_queue, tab_reports, tab_audit, tab_live = st.tabs(
+    ["Action queue", "Reports to check", "Audit and export", "Run live"]
+)
 
 # -- action queue -------------------------------------------------------------
 
@@ -376,3 +379,8 @@ with tab_audit:
                      hide_index=True, width="stretch")
     else:
         st.caption("No events yet.")
+
+# -- run live (Task D4, triage/live_ui.py) -----------------------------------
+
+with tab_live:
+    render_live_tab(run)

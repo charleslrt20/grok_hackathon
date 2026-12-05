@@ -122,8 +122,9 @@ def _safe(fn, what: str, default=None):
         return default
 
 
-def run(client, reports: list[Report], explain_top: int = EXPLAIN_TOP) -> RunResult:
-    """Checks, drafts, costs, ranking and explanations for every queue report.
+def run(client, reports: list[Report], explain_top: int = EXPLAIN_TOP, queue: list[Report] | None = None) -> RunResult:
+    """Checks, drafts, costs, ranking and explanations for every queue report (or only `queue`;
+    `reports` stays the comparison set for the prior-report check).
     `client=None` runs without Grok (template explanations). Never raises for one bad item."""
     run_report_checks = _optional("triage.checks", "run_report_checks")
     check_work_orders = _optional("triage.checks", "check_work_orders")
@@ -134,7 +135,7 @@ def run(client, reports: list[Report], explain_top: int = EXPLAIN_TOP) -> RunRes
 
     drafts: list[DraftWorkOrder] = []
     flags: dict[tuple, Flag] = {}
-    for r in (r for r in reports if is_queue_report(r)):
+    for r in queue if queue is not None else [r for r in reports if is_queue_report(r)]:
         report_flags = _safe(lambda: run_report_checks(r, reports), f"checks on {r.report_id}", []) if run_report_checks else []
         for fl in report_flags:
             flags.setdefault(_flag_key(fl), fl)
