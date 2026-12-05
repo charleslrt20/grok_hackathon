@@ -16,6 +16,7 @@ from pathlib import Path
 from triage.audit import log_event
 from triage.config import AS_OF, PROMPT_VERSION
 from triage.extract.grok_extract import _empty_report, _label_and_kind, extract_report, extract_scanned
+from triage.extract.codes import apply_codes
 from triage.extract.pages import is_scanned
 from triage.extract.simparse import parse_simulated
 from triage.models import DraftWorkOrder, Flag, Report, RunResult
@@ -133,10 +134,19 @@ def run(client, reports: list[Report], explain_top: int = EXPLAIN_TOP, queue: li
     template = _optional("triage.explain", "template_explanation")
     rank = _optional("triage.ranking", "rank")
 
+    # The inspector's printed deficiency codes fill severity/urgency Grok left blank (PUBLIC reports).
+    coded = {r.report_id: _safe(lambda: apply_codes(r), f"codes for {r.report_id}", (r, [])) for r in reports}
+    for q in queue or []:
+        coded.setdefault(q.report_id, _safe(lambda: apply_codes(q), f"codes for {q.report_id}", (q, [])))
+    reports = [coded[r.report_id][0] for r in reports]
+    if queue is not None:
+        queue = [coded[q.report_id][0] for q in queue]
+
     drafts: list[DraftWorkOrder] = []
     flags: dict[tuple, Flag] = {}
     for r in queue if queue is not None else [r for r in reports if is_queue_report(r)]:
         report_flags = _safe(lambda: run_report_checks(r, reports), f"checks on {r.report_id}", []) if run_report_checks else []
+        report_flags = report_flags + coded[r.report_id][1]
         for fl in report_flags:
             flags.setdefault(_flag_key(fl), fl)
 
@@ -158,7 +168,7 @@ def run(client, reports: list[Report], explain_top: int = EXPLAIN_TOP, queue: li
                 flags.setdefault(_flag_key(fl), fl)
             drafts.append(d)
 
-    ranked = (_safe(lambda: rank(drafts), "rank") if rank else None) or basic_rank(drafts)
+    ranked = (_safe(lambda: rank(drafts, reports=reports), "rank") if rank else None) or basic_rank(drafts)
 
     def sentence(i: int, d: DraftWorkOrder) -> DraftWorkOrder:
         text = ""

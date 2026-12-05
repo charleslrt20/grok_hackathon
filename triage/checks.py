@@ -126,7 +126,7 @@ def check_identity(r: Report) -> list[Flag]:
     else:
         sn = str(bridge["STRUCTURE_NUMBER_008"])
         nbi_cite = Citation(file=BRIDGES_FILE, label="DERIVED", row=f"STRUCTURE_NUMBER_008={sn}")
-        printed = (r.structure_number_printed or "").replace(" ", "").upper()
+        printed = re.sub(r"[\s-]", "", r.structure_number_printed or "").upper()  # "A13020-0FM-MUN-NBI" is A130200FMMUNNBI
         if printed and printed != sn.upper():
             add(
                 "conflict",
