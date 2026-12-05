@@ -31,3 +31,6 @@ dist/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Organizers' event repo clone (its data was moved into data/)
+Grokathon/
