@@ -9,7 +9,7 @@ Stack: Python, the [Grok API](https://docs.x.ai) (OpenAI-compatible), Streamlit 
 You need Python 3.11 or newer (`python3 --version`).
 
 ```bash
-git clone <repo-url> && cd Grok-Hackathon
+git clone https://github.com/charleslrt20/grok_hackathon.git && cd grok_hackathon
 
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
