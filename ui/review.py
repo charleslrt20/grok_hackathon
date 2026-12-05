@@ -173,6 +173,7 @@ def render(ctx: Ctx, report_id: str) -> None:
         close_report()
         st.rerun()
     _header(ctx, c)
+    actions.story(ctx, c)
     d = _picker(c)
     f = d.finding
     orig = next((x for x in ctx.run.drafts if x.item_id == d.item_id), d)

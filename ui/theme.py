@@ -280,6 +280,20 @@ button[data-variant="segmented_control"][data-selected="true"] {{ background:{MU
 .act-row {{ border-left:3px solid var(--line); padding:.35rem .7rem; margin:.35rem 0; line-height:1.45; }}
 .act-row .src {{ margin-bottom:0; }}
 .act-sum {{ background:{BAY_BLUE_LIGHTEST}; border-left:4px solid var(--accent); padding:.7rem .9rem; margin:.5rem 0; }}
+/* bridge story timeline */
+.tl {{ position:relative; margin:.4rem 0 .6rem .35rem; padding-left:1.4rem; border-left:2px solid var(--line); }}
+.tl-item {{ position:relative; padding:.1rem 0 .9rem 0; line-height:1.45; }}
+.tl-item::before {{ content:""; position:absolute; left:calc(-1.4rem - 7px); top:.3rem; width:12px; height:12px;
+  border-radius:50%; background:#fff; border:3px solid var(--accent); }}
+.tl-change::before {{ border-color:#C77700; }}
+.tl-work_order::before {{ border-color:#2E7D32; }}
+.tl-date {{ color:var(--muted); font-size:.82rem; font-weight:600; letter-spacing:.02em; }}
+.tl-title {{ font-weight:700; }}
+.tl-title .chip {{ font-size:.72rem; margin-left:.35rem; vertical-align:middle; }}
+.tl-src {{ margin-top:.2rem; }}
+.tl-src summary {{ cursor:pointer; color:var(--accent); font-size:.85rem; width:fit-content; }}
+.tl-src summary:hover {{ text-decoration:underline; }}
+.tl-src .src {{ margin:.2rem 0 0 0; }}
 [data-testid="stButtonGroup"] > div:has(> button[data-variant="pills"]) {{ gap:.45rem; flex-wrap:wrap; }}
 </style>
 """

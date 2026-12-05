@@ -178,14 +178,16 @@ def inspector_question(run: RunResult, flag: Flag) -> dict:
 RATING_NAME = {"58": "Deck", "59": "Superstructure", "60": "Substructure", "61": "Channel", "62": "Culvert"}
 
 
-def bridge_story(run: RunResult, bdept: str, decisions: dict[str, Decision] | None = None) -> dict:
+def bridge_story(run: RunResult, bdept: str | None, decisions: dict[str, Decision] | None = None) -> dict:
     decisions = decisions or {}
+    bdept = bdept or "?"
     reps = sorted((r for r in run.reports if (r.br_dept_no or "").upper() == bdept.upper() and r.inspection_date),
                   key=lambda r: r.inspection_date)
     events: list[dict] = []
     for prev, cur in zip([None, *reps], reps):
         events.append({"date": str(cur.inspection_date), "type": "inspection",
-                       "text": f"{cur.kind.title()} inspection: {len(cur.findings)} finding(s) reported.",
+                       "text": f"{cur.kind.title()} inspection: {len(cur.findings)} "
+                               f"finding{'s' if len(cur.findings) != 1 else ''} reported.",
                        "sources": [cite(cur.header_citation)]})
         if prev is not None:
             for k, name in RATING_NAME.items():
@@ -210,7 +212,8 @@ def bridge_story(run: RunResult, bdept: str, decisions: dict[str, Decision] | No
                  for f in run.flags if f.report_id in ids and f.level == "conflict"]
     pending = [d for d in run.drafts if d.finding.report_id in ids and d.item_id not in decisions]
     if pending:
-        questions.append({"text": f"{len(pending)} finding(s) still wait for the engineer's sign-off.", "sources": []})
+        questions.append({"text": f"{len(pending)} finding{'s' if len(pending) != 1 else ''} still "
+                                  f"wait{'s' if len(pending) == 1 else ''} for the engineer's sign-off.", "sources": []})
     return {
         "kind": "story", "bridge": bdept, "town": reps[-1].town if reps else None,
         "inspections": len(reps), "enough_history": len(reps) >= 2,

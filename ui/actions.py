@@ -5,6 +5,8 @@ engineer clicks, cached under a hash of the facts (so it refreshes when records 
 and can be retried. Drafts are editable and copyable; nothing is sent.
 """
 
+from datetime import date
+
 import streamlit as st
 
 from triage import actions as A
@@ -83,7 +85,7 @@ def _written(facts: dict, label: str, key: str, draft: bool = True) -> None:
         st.code(text, language=None, wrap_lines=True)
 
 
-# -- the five per-finding / per-bridge actions --------------------------------------------------
+# -- the per-finding actions (the bridge story sits above them, on every report page) --------------------------------------------------
 
 def _way_forward(ctx: Ctx, d) -> None:
     f = A.way_forward(ctx.run, d)
@@ -114,20 +116,64 @@ def _inspector(ctx: Ctx, c: Case) -> None:
     _written(f, "Draft the email", f"insp_{c.report_id}_{pick}")
 
 
-def _story(ctx: Ctx, c: Case) -> None:
+TL_TITLE = {"inspection": "Inspection", "change": "Rating changed", "work_order": "Work order"}
+
+
+def _day(s: str) -> str:
+    try:
+        d = date.fromisoformat(str(s)[:10])
+        return f"{d:%b} {d.day}, {d.year}"
+    except ValueError:
+        return str(s)
+
+
+def _fold_src(sources: list[dict]) -> str:
+    if not sources:
+        return ""
+    n = len(sources)
+    return (f'<details class="tl-src"><summary>{"Source" if n == 1 else f"{n} sources"}</summary>'
+            f"{_srcs(sources)}</details>")
+
+
+def story(ctx: Ctx, c: Case) -> None:
+    """The bridge's story as a foldable timeline at the top of every report page, each step with its source."""
+    if c.bdept == "?":
+        st.caption("This report has no bridge number we could read, so its history can't be shown.")
+        return
     f = A.bridge_story(ctx.run, c.bdept, ctx.decisions)
-    _sim(f)
-    _written(f, "Summarize with Grok", f"story_{c.bdept}", draft=False)
-    if not f["enough_history"]:
-        st.info("Only one inspection of this bridge is in our records: not enough history to compare.")
-    icon = {"inspection": "🔎", "change": "↕", "work_order": "🛠"}
-    st.markdown("**Timeline**")
-    for e in f["events"]:
-        st.markdown(f'<div class="act-row"><b>{esc(e["date"])}</b> {icon[e["type"]]} {esc(e["text"])}'
-                    f'{_srcs(e["sources"])}</div>', unsafe_allow_html=True)
-    if f["closed_work_orders_hidden"]:
-        st.caption(f"{f['closed_work_orders_hidden']} older closed work orders not shown.")
-    _items("Still needs attention", f["open_questions"])
+    ev = f["events"]
+    n_change = sum(e["type"] == "change" for e in ev)
+    n_open = sum(e["type"] == "work_order" and "Recorded status: Closed" not in e["text"] for e in ev)  # not closed
+    bits = [f"{f['inspections']} inspection{'s' if f['inspections'] != 1 else ''}",
+            f"{n_change} rating change{'s' if n_change != 1 else ''}",
+            f"{n_open} unfinished work order{'s' if n_open != 1 else ''}"]
+    here = A.cite(c.report.header_citation)["where"] if c.report else None
+    with st.expander(f"**{c.bdept}'s story** · " + " · ".join(bits), icon=":material/timeline:"):
+        _sim(f)
+        if not f["enough_history"]:
+            st.caption("Only one inspection of this bridge is in our records: not enough history to compare.")
+        rows = []
+        for e in ev:
+            now = here and e["type"] == "inspection" and e["sources"] and e["sources"][0]["where"] == here
+            mark = ' <span class="chip">this report</span>' if now else ""
+            title, text = TL_TITLE[e["type"]], e["text"]
+            if e["type"] != "change" and ": " in text:  # "Special inspection: 1 finding reported."
+                title, text = text.split(": ", 1)
+            if e["type"] == "work_order" and "Recorded status: Closed" not in text:
+                status = text.rsplit("Recorded status: ", 1)[-1].rstrip(".").lower()
+                mark += f' <span class="chip amber">{esc(status)}</span>'
+            rows.append(f'<div class="tl-item tl-{e["type"]}"><div class="tl-date">{esc(_day(e["date"]))}</div>'
+                        f'<div class="tl-title">{esc(title)}'
+                        f'{mark}</div>'
+                        f'<div class="tl-text">{esc(text)}</div>{_fold_src(e["sources"])}</div>')
+        st.markdown(f'<div class="tl">{"".join(rows)}</div>', unsafe_allow_html=True)
+        if f["closed_work_orders_hidden"]:
+            st.caption(f"{f['closed_work_orders_hidden']} older closed work orders not shown.")
+        if f["open_questions"]:
+            st.markdown("**Still needs attention**")
+            st.markdown("".join(f'<div class="act-row">{esc(q["text"])}{_fold_src(q["sources"])}</div>'
+                                for q in f["open_questions"]), unsafe_allow_html=True)
+        _written(f, "Tell the story in plain words (Grok)", f"story_{c.bdept}", draft=False)
 
 
 def _call(ctx: Ctx, d) -> None:
@@ -165,7 +211,7 @@ def panel(ctx: Ctx, c: Case, d) -> None:
         opts.append("Find a way forward")
     if c.conflicts:
         opts.append("Ask the inspector")
-    opts += ["What am I missing?", "Bridge story", "Prepare my call"]
+    opts += ["What am I missing?", "Prepare my call"]
     with st.container(key="panel_next"):
         st.markdown("#### Next steps")
         st.caption("Grok drafts, the app checks the facts, you decide. Nothing is sent.")
@@ -176,8 +222,6 @@ def panel(ctx: Ctx, c: Case, d) -> None:
             _way_forward(ctx, d)
         elif pick == "Ask the inspector":
             _inspector(ctx, c)
-        elif pick == "Bridge story":
-            _story(ctx, c)
         elif pick == "Prepare my call":
             _call(ctx, d)
         else:

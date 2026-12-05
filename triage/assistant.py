@@ -58,9 +58,11 @@ town that owns a bridge, with a Municipal Small Bridge Program eligibility check
 - Opening a report shows a step-by-step review: 1) the finding and the cited page of the PDF with the quote \
 highlighted, 2) checks that fired (conflicts, warnings), 3) the proposed work (work type, crew, earliest \
 start, editable), 4) cost range from real MassDOT bid prices, 5) sign-off: Approve, Edit or Reject (reject \
-needs a reason). Beside the report page, a "Next steps" panel offers: Find a way forward (blocked urgent \
-work), Ask the inspector (draft email about a conflict), What am I missing? (hand-over readiness), Bridge story \
-(timeline), Prepare my call (one-minute briefing). "Next urgent report" moves on. Nothing is final until an engineer signs.
+needs a reason). At the top of every report page, a foldable "story" shows the bridge's timeline \
+(inspections, recorded rating changes, work orders), each step with its source. Beside the report, a "Next steps" \
+panel offers: Find a way forward (blocked urgent work), Ask the inspector (draft email about a conflict), \
+What am I missing? (hand-over readiness), Prepare my call (one-minute briefing). For these, call the next_step \
+tool and answer from its facts. "Next urgent report" moves on. Nothing is final until an engineer signs.
 
 HOW THE PIPELINE WORKS: Read (Grok extracts findings with a quote and page; code verifies the quote) -> \
 Check (deterministic cross-checks: identity, report vs NBI inventory, report vs itself, FHWA inspection \
@@ -363,6 +365,57 @@ def tool_show_in_app(k: Knowledge, label: str, page: str | None = None, report_i
     return {"ok": True, "note": "A button is now shown under your reply."}
 
 
+NEXT_STEPS = ["find_way_forward", "ask_inspector", "bridge_story", "prepare_call", "what_am_i_missing",
+              "do_together"]
+
+
+def _item_for(k: Knowledge, item_id: str | None) -> DraftWorkOrder | None:
+    if item_id:
+        return next((d for d in k.run.drafts if d.item_id == item_id), None)
+    if k.open_report:
+        return next((d for d in k.run.drafts if d.finding.report_id == k.open_report), None)
+    return None
+
+
+def tool_next_step(k: Knowledge, action: str, item_id: str | None = None, bridge: str | None = None) -> dict:
+    """The app's next-step helpers (triage.actions): facts computed in code, each with its sources."""
+    from triage import actions as A
+
+    if action == "do_together":
+        from ui.geo import coords
+
+        groups = A.job_groups(k.drafts(), k.decisions, coords, k.run.as_of)
+        return {"groups": groups[:5], "total": len(groups),
+                "note": "Straight-line distance only; no time or cost savings are claimed. Page: 'Do these together'."}
+    if action == "bridge_story":
+        b = bridge or (k.reports[k.open_report].br_dept_no if k.open_report in k.reports else None)
+        if not b:
+            return {"error": "Give bridge (BR. DEPT. NO., e.g. B-16-117)."}
+        real = next((r.br_dept_no for r in k.run.reports if _norm_bdept(r.br_dept_no) == _norm_bdept(b)), None)
+        if real is None:
+            return {"error": f"No report for bridge {b} in this run."}
+        return A.bridge_story(k.run, real, k.decisions)
+    d = _item_for(k, item_id)
+    if d is None and bridge:
+        d = next((x for x in k.run.drafts if _norm_bdept(x.bdept) == _norm_bdept(bridge)), None)
+    if d is None:
+        return {"error": "Give item_id (or bridge), or open a report first."}
+    dec = k.decisions.get(d.item_id)
+    if action == "find_way_forward":
+        return {"blocked": A.is_blocked(d, k.run.as_of), **A.way_forward(k.run, d)}
+    if action == "ask_inspector":
+        flags = [f for f in k.run.flags if f.report_id == d.finding.report_id and f.level == "conflict"]
+        flags += [f for f in d.flags if f.level == "conflict" and f not in flags]
+        if not flags:
+            return {"note": "No conflicting records for this report, so there is nothing to ask the inspector."}
+        return {"conflicts": [A.inspector_question(k.run, f) for f in flags[:3]]}
+    if action == "prepare_call":
+        return A.call_brief(k.run, d, dec)
+    if action == "what_am_i_missing":
+        return A.readiness(k.run, d, dec)
+    return {"error": f"action must be one of {NEXT_STEPS}."}
+
+
 _DISTRICT = {"type": "string", "enum": list(DISTRICT_FILTERS),
              "description": "Defaults to the district the user has selected."}
 TOOLS = [
@@ -392,6 +445,17 @@ TOOLS = [
         "name": "crews", "description": "District crews: size, hours, booked-through date, what they can and cannot do, winter restriction.",
         "parameters": {"type": "object", "properties": {"district": _DISTRICT}}}},
     {"type": "function", "function": {
+        "name": "next_step", "description": (
+            "The app's next-step helpers, facts computed from the records with sources: find_way_forward (what blocks "
+            "urgent work and options, never invents crews or dates), ask_inspector (both sides of a conflict and who to "
+            "ask), bridge_story (timeline of inspections, recorded rating changes, work orders), prepare_call (who to "
+            "call, what to ask, records to have ready), what_am_i_missing (Ready to hand over / Needs information / "
+            "Needs engineer review, with each gap), do_together (jobs that could share one crew visit). item_id and "
+            "bridge default to the open report."),
+        "parameters": {"type": "object", "properties": {
+            "action": {"type": "string", "enum": NEXT_STEPS},
+            "item_id": {"type": "string"}, "bridge": {"type": "string"}}, "required": ["action"]}}},
+    {"type": "function", "function": {
         "name": "show_in_app", "description": "Add a button under your reply that takes the user to a page or opens a report (optionally on one finding).",
         "parameters": {"type": "object", "properties": {
             "label": {"type": "string", "description": "button text, e.g. 'Open B-16-117 special report'"},
@@ -401,7 +465,7 @@ TOOLS = [
 _IMPL = {
     "overview": tool_overview, "search_items": tool_search_items, "get_item": tool_get_item,
     "get_bridge": tool_get_bridge, "list_conflicts": tool_list_conflicts, "crews": tool_crews,
-    "show_in_app": tool_show_in_app,
+    "show_in_app": tool_show_in_app, "next_step": tool_next_step,
 }
 
 
@@ -446,15 +510,24 @@ def context_line(k: Knowledge) -> str:
 
 
 def starter_questions(k: Knowledge) -> list[str]:
+    """Suggestions are the app's next-step helpers, fitted to where the user is."""
     if k.open_report:
-        return ["Explain this report in plain English", "Why is it ranked here?",
-                "Which records disagree, and why?", "Is any of this already covered by a work order?"]
-    if k.page == "Conflicts":
-        return ["Which conflict is most serious?", "Explain the B-16-117 conflicts", "How do I resolve a conflict?"]
-    if k.page == "Work orders":
-        return ["How much have I approved so far?", "How do I export work orders?", "Which crew is busiest?"]
-    return ["What should I look at first today?", "Which bridges have conflicting records?",
-            "Show me B-16-117", "How do I sign off a work order?"]
+        from triage import actions as A
+
+        drafts = [d for d in k.run.drafts if d.finding.report_id == k.open_report]
+        if not drafts:
+            return ["Tell me this bridge's story", "Explain this report in plain English",
+                    "Which jobs could we do together in one crew visit?"]
+        qs = []
+        if any(A.is_blocked(d, k.run.as_of) for d in drafts):
+            qs.append("Find a way forward: what's blocking this work?")
+        if any(f.report_id == k.open_report and f.level == "conflict" for f in k.run.flags):
+            qs.append("What should I ask the inspector about the conflict?")
+        qs += ["Tell me this bridge's story", "Prepare my phone call for this finding",
+               "What am I missing before I hand this over?"]
+        return qs[:4]
+    return ["Which jobs could we do together in one crew visit?", "Which urgent jobs are blocked, and what can we do?",
+            "Tell me the story of B-16-117", "What's still missing before work orders can go out?"]
 
 
 def ask(client, k: Knowledge, history: list[dict], question: str, model: str | None = None) -> Answer:

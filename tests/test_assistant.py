@@ -152,9 +152,24 @@ def test_ask_never_logs_the_question_text():
     assert "secret question" not in dumped
 
 
-def test_starter_questions_follow_context():
-    assert "Explain this report in plain English" in starter_questions(_k(open_report=REPORT.report_id))
-    assert "What should I look at first today?" in starter_questions(_k(page="Most urgent"))
+def test_starter_questions_are_the_next_steps():
+    on_report = starter_questions(_k(open_report=REPORT.report_id))
+    assert "Tell me this bridge's story" in on_report and len(on_report) == 4
+    assert on_report[0].startswith("Find a way forward")  # the fixture's ASAP finding is blocked
+    assert "Which jobs could we do together in one crew visit?" in starter_questions(_k(page="Most urgent"))
+
+
+def test_next_step_tool_uses_the_open_report():
+    from triage.assistant import call_tool
+
+    k = _k(open_report=REPORT.report_id)
+    story = json.loads(call_tool(k, "next_step", {"action": "bridge_story"}))
+    assert story["bridge"] == "B-16-117" and story["events"]
+    ask = json.loads(call_tool(k, "next_step", {"action": "ask_inspector"}))
+    assert ask["conflicts"] and "@" not in ask["conflicts"][0]["recipient"]
+    ready = json.loads(call_tool(k, "next_step", {"action": "what_am_i_missing"}))
+    assert ready["status"] == "Needs engineer review"
+    assert "error" in json.loads(call_tool(_k(), "next_step", {"action": "prepare_call"}))
 
 
 @needs_data
