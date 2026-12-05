@@ -1,6 +1,7 @@
 # Grok API (OpenAI-compatible: base_url="https://api.x.ai/v1")
 openai>=1.40
 python-dotenv>=1.0
+pydantic>=2.7      # data contract + Grok JSON validation
 
 # Reading the datasets
 pymupdf>=1.24      # PDFs
