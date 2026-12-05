@@ -1,0 +1,14 @@
+# Grok API (OpenAI-compatible: base_url="https://api.x.ai/v1")
+openai>=1.40
+python-dotenv>=1.0
+
+# Reading the datasets
+pymupdf>=1.24      # PDFs
+pandas>=2.2        # tables
+openpyxl>=3.1      # .xlsx
+
+# Demo UI
+streamlit>=1.38
+
+# Tests
+pytest>=8.0
