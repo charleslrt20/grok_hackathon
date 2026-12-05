@@ -1,0 +1,8 @@
+# Mayflower (Commonwealth of Massachusetts design system) colours; see ui/theme.py.
+[theme]
+base = "light"
+primaryColor = "#14558f"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f2f2f2"
+textColor = "#141414"
+font = "sans serif"

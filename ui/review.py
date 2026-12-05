@@ -9,7 +9,7 @@ from triage.models import Citation, DraftWorkOrder, Flag
 from triage.paths import safe_path
 from triage.viewer import highlight_page
 from ui.state import Case, Ctx, close_report, district_crews, money, open_report, where, work_types
-from ui.theme import URGENCY_DOT, esc, tag, urgency_pill
+from ui.theme import MUTED, URGENCY_DOT, esc, section, tag, urgency_pill
 
 CATEGORIES = ["Emergency", "Repair", "Preventive", "Routine"]
 SCHEDULING = {"capacity", "winter", "cold_weather", "work_orders"}
@@ -38,7 +38,7 @@ def _flag_box(f: Flag) -> str:
 
 
 def _header(ctx: Ctx, c: Case) -> None:
-    if st.button("← Back to dashboard", key="back"):
+    if st.button("← Back", key="back"):
         close_report()
         st.rerun()
     r = c.report
@@ -75,8 +75,8 @@ def _picker(c: Case) -> DraftWorkOrder:
         mark = " ✓" if dec and dec.action != "reject" else (" ✗" if dec else "")
         return f"{URGENCY_DOT[d.finding.urgency]} {d.finding.element}{mark}"
 
-    st.markdown(f'<div class="sec"><div class="t">Findings in this report</div><span>{c.n_signed} of {len(c.drafts)} signed off · '
-                "pick one, follow steps 1 to 4, then sign</span></div>", unsafe_allow_html=True)
+    section("Findings in this report", f"{c.n_signed} of {len(c.drafts)} signed off. Pick one, follow steps 1 to 4, "
+            "then sign.", small=True)
     picked = st.segmented_control("Finding", ids, format_func=label, key=key, label_visibility="collapsed")
     return by_id[picked or ids[0]]
 
@@ -175,7 +175,7 @@ def render(ctx: Ctx, report_id: str) -> None:
             st.markdown(
                 f"""<div style="margin-bottom:.5rem">{urgency_pill(f.urgency)}
                       <b style="margin-left:.4rem">{esc(f.severity or "Severity not stated")}</b>
-                      <span style="color:#5b6472"> · {esc(f.element)} ({esc(f.component)}){esc(qty)}</span></div>
+                      <span style="color:{MUTED}"> · {esc(f.element)} ({esc(f.component)}){esc(qty)}</span></div>
                     <div class="quote">“{esc(f.citation.quote or f.description)}”</div>
                     <div class="src">{tag(f.citation.label)} {esc(where(f.citation))} · {
                         {True: "✓ quote found on the page", False: "✗ quote NOT found on the cited page",

@@ -9,7 +9,7 @@ the dashboard (already filtered by district, most urgent first). Each case has:
     case.conflicts               list of conflict flags (show a ring if non-empty)
     case.report_id               pass to `ui.state.open_report(report_id)` on click, then st.rerun()
 
-Colours to reuse: `ui.theme.URGENCY_COLOR[urgency]`. Keep the height around 340 px.
+Colours to reuse: `ui.theme.URGENCY_COLOR[urgency]`. It has the whole Map tab: around 560 px tall.
 """
 
 import streamlit as st

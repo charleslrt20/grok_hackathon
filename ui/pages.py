@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from ui.state import Ctx, cost_range, money, open_report
-from ui.theme import esc
+from ui.theme import esc, section
 
 from ui.review import _flag_box  # same conflict boxes as the review view
 
@@ -20,10 +20,9 @@ def _log_export(ctx: Ctx, what: str, rows: int) -> None:
 def work_orders(ctx: Ctx) -> None:
     ok = ctx.approved
     lo, hi, missing = cost_range(ok)
-    st.markdown(f'<div class="sec"><div class="t">Approved work orders</div><span>{len(ok)} approved · '
-                f'{esc(money(lo, hi) if ok else "$0")} estimated</span></div>', unsafe_allow_html=True)
+    section("Work orders", f"{len(ok)} approved · {money(lo, hi) if ok else '$0'} estimated, material only")
     if not ok:
-        st.info("No work orders yet. Open a report on the dashboard and approve its findings: they show up here.")
+        st.info("No work orders yet. Open a report from Most urgent and approve its findings: they show up here.")
         return
 
     by_crew: dict[str, list] = {}
@@ -68,9 +67,8 @@ def work_orders(ctx: Ctx) -> None:
 def reports_to_check(ctx: Ctx) -> None:
     bad = [c for c in ctx.cases if c.conflicts]
     failed = [c for c in ctx.cases if c.report and c.report.extraction_status == "failed"]
-    st.markdown(f'<div class="sec"><div class="t">Reports that don\'t match other records</div>'
-                f'<span>{len(bad)} reports · check these before trusting their ratings</span></div>',
-                unsafe_allow_html=True)
+    section("Reports that don't match other records",
+            f"{len(bad)} reports. Check these before trusting their ratings.")
     for c in failed:
         st.error(f"{c.bdept} {c.town}: this report could not be read automatically. Read it by hand.")
     if not bad:
@@ -87,8 +85,7 @@ def reports_to_check(ctx: Ctx) -> None:
 
 
 def read_new(ctx: Ctx) -> None:
-    st.markdown('<div class="sec"><div class="t">Read a new report</div><span>Grok reads it now, even a scanned paper '
-                "report</span></div>", unsafe_allow_html=True)
+    section("Read a new report", "Grok reads it now, even a scanned paper report.")
     try:
         from triage.live_ui import render_live_tab
     except Exception as exc:  # noqa: BLE001
@@ -100,8 +97,7 @@ def read_new(ctx: Ctx) -> None:
 
 def audit(ctx: Ctx) -> None:
     events = ctx.store.events(limit=5000)
-    st.markdown(f'<div class="sec"><div class="t">Audit log</div><span>{len(events)} events · append-only, newest first · '
-                "every model call, check and sign-off</span></div>", unsafe_allow_html=True)
+    section("Audit log", f"{len(events)} events, newest first. Append-only: every model call, check and sign-off.")
     kinds = sorted({e["kind"] for e in events})
     chosen = st.pills("Event kinds", kinds, default=kinds, selection_mode="multi", label_visibility="collapsed")
     shown = [e for e in events if e["kind"] in (chosen or [])]

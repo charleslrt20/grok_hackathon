@@ -1,148 +1,196 @@
-"""Look and feel: calm light dashboard (Plausible-style) with Mass511-style urgency colour bars.
+"""Look and feel: the Commonwealth's Mayflower design system (what mass.gov and MassDOT pages use).
 
-System fonts only (no web fonts: government networks often block them), big readable text,
-high contrast. Everything is CSS on top of Streamlit, so app.py is not affected.
+Tokens come from github.com/massgov/mayflower (packages/assets/scss/00-base/_colors.scss,
+_color-tokens.scss, _variables.scss): Bay Blue primary, Noto Sans, #141414 text, #DCDCDC
+borders, #F2F2F2 section greys, square-ish buttons. No state seal or MassDOT logo: this is a
+prototype, and the seal's use is regulated, so it must not pass for an official state page.
+
+Noto Sans loads from Google Fonts; if a government network blocks it the stack falls back
+to Helvetica/Arial, as Mayflower's own stack does. Everything is CSS on top of Streamlit.
 """
 
 import html
 
 import streamlit as st
 
-INK = "#111827"
-MUTED = "#5b6472"
-LINE = "#e3e6eb"
-ACCENT = "#1f4fd1"
+# Mayflower tokens
+BAY_BLUE = "#14558f"  # c-primary, link text
+BAY_BLUE_DARK = "#0e3c64"  # primary darker
+BAY_BLUE_DARKEST = "#0a2b48"
+BAY_BLUE_LIGHTEST = "#e8eef4"  # selected / tinted backgrounds
+GREEN = "#388557"  # Berkshires Green: success
+GREEN_LIGHTEST = "#d7e7dd"
+YELLOW = "#f6c51b"  # Duckling Yellow: highlight, warning
+YELLOW_DARK = "#ac8a13"
+YELLOW_LIGHTEST = "#fef9e8"
+RED = "#cd0d0d"  # Error Red
+RED_LIGHTEST = "#fcf3f3"
+INK = "#141414"
+MUTED = "#535353"
+GREY = "#707070"
+LINE = "#dcdcdc"
+SECTION = "#f2f2f2"
+FOCUS = "#3e94cf"
 
 URGENCY_COLOR = {
-    "Immediate": "#c81e1e",
-    "ASAP": "#e8590c",
-    "Prioritize": "#b88a00",
-    "Schedule": "#64748b",
-    None: "#94a3b8",
+    "Immediate": RED,
+    "ASAP": "#c75000",  # Mayflower has no orange; a darkened amber that keeps 4.5:1 on white
+    "Prioritize": YELLOW_DARK,
+    "Schedule": GREY,
+    None: "#9a9a9a",
 }
 URGENCY_DOT = {"Immediate": "🔴", "ASAP": "🟠", "Prioritize": "🟡", "Schedule": "⚪", None: "⚪"}
-LABEL_COLOR = {"PUBLIC": "#15803d", "DERIVED": "#1d4ed8", "SIMULATED": "#b45309"}
+LABEL_COLOR = {"PUBLIC": GREEN, "DERIVED": BAY_BLUE, "SIMULATED": "#7b630e"}
 
 CSS = f"""
 <style>
-:root {{ --ink:{INK}; --muted:{MUTED}; --line:{LINE}; --accent:{ACCENT}; }}
-html, body, .stApp, [class*="css"] {{
-  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap');
+:root {{ --ink:{INK}; --muted:{MUTED}; --line:{LINE}; --accent:{BAY_BLUE}; --section:{SECTION}; }}
+html, body, .stApp, [class*="css"], button, input, textarea, select {{
+  font-family: "Noto Sans VF", "Noto Sans", "Helvetica", "Arial", sans-serif;
 }}
-.stApp {{ background: #f5f6f8; color: var(--ink); }}
-.block-container {{ max-width: 1320px; padding-top: 1.2rem; padding-bottom: 4rem; }}
+.stApp {{ background: #fff; color: var(--ink); }}
+[data-testid="stMain"] {{ overflow-x: hidden; }}
+.block-container {{ max-width: 1240px; padding-top: 0; padding-bottom: 4rem; }}
 header[data-testid="stHeader"] {{ display: none; }}  /* it sat over the top bar and ate clicks */
 #MainMenu, footer, [data-testid="stAppDeployButton"] {{ display: none !important; }}
-p, li, label, .stMarkdown {{ font-size: 1.02rem; }}
-h1, h2, h3 {{ letter-spacing: -0.01em; color: var(--ink); }}
+p, li, label, .stMarkdown {{ font-size: 1rem; line-height: 1.5; }}
+h1, h2, h3 {{ color: var(--ink); font-weight: 700; }}
+a {{ color: var(--accent); }}
 
-/* buttons */
-.stButton button, .stDownloadButton button, [data-testid="stPopover"] button {{
-  border-radius: 8px; font-weight: 600; min-height: 2.6rem;
+/* buttons: Mayflower is flat, near-square, bold */
+.stButton button, .stDownloadButton button, [data-testid="stPopover"] button, .stFormSubmitButton button {{
+  border-radius: 3px; font-weight: 600; min-height: 2.6rem; border: 2px solid var(--accent); color: var(--accent);
+  background: #fff;
+}}
+.stButton button:hover, .stDownloadButton button:hover, [data-testid="stPopover"] button:hover {{
+  background: {BAY_BLUE_LIGHTEST}; color: {BAY_BLUE_DARK}; border-color: {BAY_BLUE_DARK};
 }}
 button[kind="primary"], [data-testid="stBaseButton-primary"] {{
   background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important;
 }}
+button[kind="primary"]:hover, [data-testid="stBaseButton-primary"]:hover {{
+  background: {BAY_BLUE_DARK} !important; border-color: {BAY_BLUE_DARK} !important;
+}}
+button:focus-visible {{ outline: 3px solid {FOCUS} !important; outline-offset: 2px; }}
 
-/* selected segmented controls / pills / focused inputs: blue, not Streamlit's default red */
+/* segmented controls / pills / inputs: Bay Blue, not Streamlit's red */
 button[data-variant="segmented_control"][data-selected="true"], button[data-variant="pills"][data-selected="true"] {{
-  background:#eaf0ff !important; border-color: var(--accent) !important; color: var(--accent) !important; font-weight:650; }}
-button[data-variant="segmented_control"] {{ min-height:2.5rem; padding: 0 1rem; }}
+  background:{BAY_BLUE_LIGHTEST} !important; border-color: var(--accent) !important; color: var(--accent) !important;
+  font-weight:600; }}
+button[data-variant="segmented_control"] {{ min-height:2.5rem; padding: 0 1rem; border-radius:3px; }}
+[data-baseweb="input"], [data-baseweb="select"] > div {{ border-radius: 3px !important; }}
 [data-baseweb="input"]:focus-within, [data-baseweb="base-input"]:focus-within, [data-testid="stTextInputRootElement"]:focus-within,
 [data-baseweb="select"] > div:focus-within {{ border-color: var(--accent) !important; }}
 [data-testid="stTextInput"] input {{ font-size:1rem; }}
 
-/* top bar */
-.tb-brand {{ display:flex; align-items:center; gap:.7rem; padding-top:.35rem; }}
-.tb-logo {{ width:38px; height:38px; border-radius:9px; background:var(--accent); color:#fff;
-  display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.05rem; }}
-.tb-title {{ font-size:1.35rem; font-weight:750; line-height:1.1; }}
-.tb-sub {{ color:var(--muted); font-size:.92rem; }}
-.sim-bar {{ background:#fff7e6; border:1px solid #f5d9a8; color:#7a4a00; border-radius:8px;
-  padding:.45rem .8rem; font-size:.9rem; margin:.4rem 0 .2rem 0; }}
-.howto {{ color:var(--muted); font-size:.98rem; margin:.2rem 0 .8rem 0; }}
+/* header band (Bay Blue, full width) */
+/* full-bleed: the page content is 1080px wide (1240 max minus Mayflower-ish 5rem gutters), centred */
+.st-key-topbar {{ background: var(--accent); color: #fff; width: 100vw !important; max-width: 100vw;
+  margin: -1rem 0 0 calc(50% - 50vw); padding: 1.1rem max(1rem, calc(50vw - 540px)) 1rem; }}
+.st-key-topbar [data-testid="stHorizontalBlock"] {{ align-items: center; }}
+.tb-kicker {{ font-size:.8rem; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:#cfe0ef; }}
+.tb-title {{ font-size:1.6rem; font-weight:700; line-height:1.2; color:#fff; }}
+.tb-sub {{ color:#e8eef4; font-size:.92rem; margin-top:.1rem; }}
+.st-key-topbar [data-baseweb="select"] > div, .st-key-topbar [data-baseweb="input"] {{ background:#fff; border-color:#fff; }}
 
-/* step strip (one KPI card, Plausible-style) */
-.steps {{ display:grid; grid-template-columns: repeat(4, 1fr); background:#fff; border:1px solid var(--line);
-  border-radius:12px; overflow:hidden; margin: .3rem 0 1rem 0; }}
-.step {{ padding: .9rem 1.1rem 1rem 1.1rem; border-right:1px solid var(--line); }}
-.step:last-child {{ border-right:none; }}
-.step.active {{ background:#eef3ff; box-shadow: inset 0 -3px 0 var(--accent); }}
-.step .k {{ font-size:.78rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }}
-.step .n {{ display:inline-flex; width:22px; height:22px; border-radius:50%; background:var(--ink); color:#fff;
-  font-size:.75rem; align-items:center; justify-content:center; margin-right:.4rem; }}
-.step.active .n {{ background:var(--accent); }}
-.step .v {{ font-size:1.9rem; font-weight:750; margin-top:.25rem; line-height:1.15; }}
-.step .s {{ color:var(--muted); font-size:.9rem; }}
+/* tab bar: Mass.gov main-nav style, underline on the active tab */
+.st-key-tabbar {{ border-bottom: 1px solid var(--line); margin: 0 0 1.4rem 0; gap: 0; }}
+.st-key-tabbar [data-testid="stHorizontalBlock"] {{ gap: .25rem; align-items: flex-end; }}
+.st-key-tabbar [data-testid="stColumn"] {{ width:auto !important; flex: 0 0 auto !important; min-width:0; }}
+.st-key-tabbar .stButton button, .st-key-tabbar [data-testid="stPopover"] button {{
+  border: none !important; border-bottom: 4px solid transparent !important; border-radius: 0 !important;
+  background: transparent !important; color: var(--ink) !important; font-size: 1.05rem; font-weight: 600;
+  padding: .7rem 1.1rem .55rem; min-height: 0; box-shadow:none !important; }}
+.st-key-tabbar .stButton button:hover, .st-key-tabbar [data-testid="stPopover"] button:hover {{
+  color: var(--accent) !important; background: var(--section) !important; }}
+.st-key-tabbar button[kind="primary"], .st-key-tabbar [data-testid="stBaseButton-primary"] {{
+  color: var(--accent) !important; border-bottom-color: var(--accent) !important; background: transparent !important; }}
+.st-key-tabbar [data-testid="stColumn"]:has(.more-on) [data-testid="stPopover"] button {{ color: var(--accent) !important; border-bottom-color: var(--accent) !important; }}
 
-/* section titles */
-.sec {{ display:flex; align-items:baseline; justify-content:space-between; margin: 1.3rem 0 .5rem 0; }}
-.sec .t {{ font-size:1.35rem; font-weight:750; color:var(--ink); }}
-.sec span {{ color:var(--muted); font-size:.95rem; }}
+/* "More" menu items: plain left-aligned links, not outlined boxes */
+[class*="st-key-more_"] button {{ border: none !important; justify-content: flex-start; background: transparent !important;
+  color: var(--accent) !important; font-weight: 600; min-height: 2.3rem; }}
+[class*="st-key-more_"] button:hover {{ background: {BAY_BLUE_LIGHTEST} !important; }}
+[class*="st-key-more_"] button > div {{ justify-content: flex-start; width: 100%; }}
+
+/* notices */
+.sim-bar {{ background:{YELLOW_LIGHTEST}; border-left:6px solid {YELLOW}; color:{INK};
+  padding:.5rem .9rem; font-size:.92rem; margin:-.6rem 0 1.4rem 0; }}
+.howto {{ color:var(--muted); font-size:1rem; margin:-.6rem 0 1.2rem 0; max-width: 820px; }}
+
+/* page titles: Mass.gov comp-heading with the short yellow rule under it */
+.sec {{ margin: .2rem 0 1rem 0; }}
+.sec .t {{ font-size:1.75rem; font-weight:700; color:var(--ink); line-height:1.2; }}
+.sec .t::after {{ content:""; display:block; width:60px; height:4px; background:{YELLOW}; margin-top:.45rem; }}
+.sec span {{ display:block; color:var(--muted); font-size:1rem; margin-top:.5rem; }}
+.sec.small .t {{ font-size:1.3rem; }}
+.sec.small .t::after {{ width:40px; height:3px; }}
 
 /* map placeholder */
-.mapph {{ height: 340px; border-radius:12px; border:1px solid var(--line); position:relative; overflow:hidden;
+.mapph {{ height: 560px; border:1px solid var(--line); position:relative; overflow:hidden;
   background:
-    radial-gradient(circle at 30% 40%, rgba(31,79,209,.08), transparent 40%),
-    radial-gradient(circle at 75% 60%, rgba(31,79,209,.06), transparent 35%),
-    repeating-linear-gradient(0deg, #eef1f5 0 1px, transparent 1px 40px),
-    repeating-linear-gradient(90deg, #eef1f5 0 1px, transparent 1px 40px), #fbfcfd; }}
+    repeating-linear-gradient(0deg, #ececec 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, #ececec 0 1px, transparent 1px 40px), {SECTION}; }}
 .mapph .msg {{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
   justify-content:center; color:var(--muted); gap:.3rem; }}
 .mapph .msg b {{ color:var(--ink); font-size:1.15rem; }}
 .mapph .legend {{ position:absolute; right:14px; top:14px; background:#fff; border:1px solid var(--line);
-  border-radius:10px; padding:.6rem .8rem; font-size:.88rem; line-height:1.7; }}
+  padding:.6rem .8rem; font-size:.9rem; line-height:1.7; }}
 .dot {{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:.45rem; vertical-align:middle; }}
 
-/* urgent report cards (Mass511 colour bar on the left) */
-[class*="st-key-card_"] {{ background:#fff; border:1px solid var(--line); border-radius:12px;
-  padding: 1rem 1.1rem 1rem 1.25rem; border-left-width:7px; gap:.55rem; }}
+/* urgent report cards: white, grey border, urgency colour on top */
+[class*="st-key-card_"] {{ background:#fff; border:1px solid var(--line); border-top-width:6px;
+  padding: 1.1rem 1.2rem 1.1rem 1.2rem; gap:.55rem; box-shadow: 0 .25rem .5rem rgba(0,0,0,.08); }}
 .c-top {{ display:flex; justify-content:space-between; align-items:center; gap:.5rem; }}
-.pill {{ display:inline-block; padding:.12rem .6rem; border-radius:999px; font-size:.82rem; font-weight:700; color:#fff; }}
+.pill {{ display:inline-block; padding:.15rem .6rem; border-radius:3px; font-size:.8rem; font-weight:700; color:#fff;
+  letter-spacing:.02em; text-transform:uppercase; }}
 .c-date {{ color:var(--muted); font-size:.86rem; }}
-.c-bridge {{ font-size:1.5rem; font-weight:780; margin-top:.35rem; line-height:1.15; }}
+.c-bridge {{ font-size:1.5rem; font-weight:700; margin-top:.5rem; line-height:1.15; }}
 .c-place {{ color:var(--muted); font-size:.95rem; margin-top:.1rem; }}
 .c-bridge span {{ font-size:1.05rem; font-weight:500; color:var(--muted); margin-left:.35rem; }}
-.c-head {{ font-size:1rem; margin-top:.35rem; min-height:3.1em; display:-webkit-box; -webkit-line-clamp:2;
+.c-head {{ font-size:1rem; margin-top:.5rem; min-height:3em; display:-webkit-box; -webkit-line-clamp:2;
   -webkit-box-orient:vertical; overflow:hidden; }}
-.chips {{ display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.55rem; }}
-.chip {{ font-size:.82rem; padding:.15rem .55rem; border-radius:6px; background:#f1f3f6; color:#334155; border:1px solid #e6e9ee; }}
-.chip.red {{ background:#fdecec; color:#9b1c1c; border-color:#f7caca; }}
-.chip.amber {{ background:#fff4e0; color:#8a5300; border-color:#f3d9a8; }}
-.chip.green {{ background:#e9f7ef; color:#166534; border-color:#bfe5cd; }}
-.c-cost {{ font-size:1.05rem; font-weight:700; margin-top:.6rem; padding-bottom:1.1rem; }}
-.c-cost span {{ color:var(--muted); font-weight:500; font-size:.88rem; }}
+.chips {{ display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.55rem; min-height:1.6rem; }}
+.chip {{ font-size:.82rem; padding:.15rem .55rem; border-radius:3px; background:var(--section); color:{MUTED}; }}
+.chip.red {{ background:{RED_LIGHTEST}; color:{RED}; font-weight:600; }}
+.chip.amber {{ background:{YELLOW_LIGHTEST}; color:#7b630e; }}
+.chip.green {{ background:{GREEN_LIGHTEST}; color:#214f34; }}
+.c-cost {{ font-size:1.05rem; font-weight:700; margin-top:.6rem; padding-bottom:1rem; }}
+.c-cost span {{ color:var(--muted); font-weight:400; font-size:.88rem; }}
 
 /* generic white panel */
-[class*="st-key-panel_"] {{ background:#fff; border:1px solid var(--line); border-radius:12px; padding:1rem 1.2rem; }}
+[class*="st-key-panel_"] {{ background:#fff; border:1px solid var(--line); padding:1rem 1.2rem; }}
 
 /* review view: the cited page stays in view while scrolling the steps */
-.st-key-panel_page {{ position: sticky; top: 1rem; }}
+.st-key-panel_page {{ position: sticky; top: 1rem; background: var(--section); }}
 [data-testid="stColumn"]:has(.st-key-panel_page) {{ align-self: flex-start; position: sticky; top: 1rem; }}
-.rv-title {{ font-size:1.9rem; font-weight:780; line-height:1.15; }}
-.rv-title span {{ font-size:1.15rem; font-weight:500; color:var(--muted); margin-left:.4rem; }}
-.rv-meta {{ color:var(--muted); margin-top:.2rem; }}
-.stepnum {{ display:flex; align-items:center; gap:.6rem; font-size:1.15rem; font-weight:750; margin:.1rem 0 .4rem 0; }}
+.rv-title {{ font-size:2.25rem; font-weight:700; line-height:1.15; margin-top:.6rem; }}
+.rv-title span {{ font-size:1.2rem; font-weight:500; color:var(--muted); margin-left:.4rem; }}
+.rv-meta {{ color:var(--muted); margin:.3rem 0 1rem 0; }}
+.stepnum {{ display:flex; align-items:center; gap:.6rem; font-size:1.2rem; font-weight:700; margin:.1rem 0 .5rem 0; }}
 .stepnum i {{ font-style:normal; width:28px; height:28px; border-radius:50%; background:var(--accent); color:#fff;
   display:flex; align-items:center; justify-content:center; font-size:.9rem; }}
-.quote {{ border-left:4px solid var(--accent); background:#f6f8fc; padding:.7rem .9rem; border-radius:6px;
-  font-size:1.05rem; }}
+.quote {{ border-left:4px solid var(--accent); background:{BAY_BLUE_LIGHTEST}; padding:.7rem .9rem; font-size:1.05rem; }}
 .src {{ color:var(--muted); font-size:.88rem; margin-top:.35rem; }}
-.conf {{ border:1px solid #f3c5c5; background:#fff6f6; border-radius:10px; padding:.7rem .9rem; margin-bottom:.5rem; }}
-.conf.warn {{ border-color:#f1d9a6; background:#fffaf0; }}
-.conf.info {{ border-color:#d7e0ef; background:#f7f9fd; }}
+.conf {{ border-left:6px solid {RED}; background:{RED_LIGHTEST}; padding:.7rem .9rem; margin-bottom:.5rem; }}
+.conf.warn {{ border-left-color:{YELLOW}; background:{YELLOW_LIGHTEST}; }}
+.conf.info {{ border-left-color:{BAY_BLUE}; background:{BAY_BLUE_LIGHTEST}; }}
 .conf b {{ display:block; margin-bottom:.15rem; }}
 .conf .src {{ margin-top:.25rem; }}
-.big-cost {{ font-size:2.1rem; font-weight:780; line-height:1.1; }}
-.tag {{ display:inline-block; font-size:.72rem; font-weight:700; letter-spacing:.03em; padding:.05rem .4rem;
-  border-radius:4px; color:#fff; vertical-align:middle; }}
-.signed {{ border:1px solid #bfe5cd; background:#eefaf2; color:#14532d; border-radius:10px; padding:.7rem .9rem; }}
-.signed.rej {{ border-color:#f3c5c5; background:#fff6f6; color:#7f1d1d; }}
+.big-cost {{ font-size:2.1rem; font-weight:700; line-height:1.1; }}
+.tag {{ display:inline-block; font-size:.72rem; font-weight:700; letter-spacing:.05em; padding:.05rem .4rem;
+  border-radius:2px; color:#fff; vertical-align:middle; }}
+.signed {{ border-left:6px solid {GREEN}; background:{GREEN_LIGHTEST}; color:#1c432c; padding:.7rem .9rem; }}
+.signed.rej {{ border-left-color:{RED}; background:{RED_LIGHTEST}; color:#7f1d1d; }}
 
 /* cost bars (work orders page) */
-.bar {{ height:12px; border-radius:6px; background:#e8edf7; overflow:hidden; }}
-.bar i {{ display:block; height:100%; background:var(--accent); border-radius:6px; }}
+.bar {{ height:12px; background:{BAY_BLUE_LIGHTEST}; overflow:hidden; }}
+.bar i {{ display:block; height:100%; background:var(--accent); }}
 .barrow {{ display:grid; grid-template-columns: 160px 1fr 190px; gap:.8rem; align-items:center; margin:.35rem 0; font-size:.95rem; }}
+
+/* tables */
+[data-testid="stDataFrame"] {{ border:1px solid var(--line); }}
 </style>
 """
 
@@ -157,7 +205,7 @@ def esc(s) -> str:
 
 def tag(label: str) -> str:
     """Small coloured PUBLIC / DERIVED / SIMULATED tag."""
-    return f'<span class="tag" style="background:{LABEL_COLOR.get(label, "#64748b")}">{esc(label)}</span>'
+    return f'<span class="tag" style="background:{LABEL_COLOR.get(label, GREY)}">{esc(label)}</span>'
 
 
 def urgency_pill(u: str | None) -> str:
@@ -165,4 +213,11 @@ def urgency_pill(u: str | None) -> str:
 
 
 def card_bar_css(key: str, urgency: str | None) -> str:
-    return f"<style>.st-key-{key}{{border-left-color:{URGENCY_COLOR[urgency]} !important;}}</style>"
+    return f"<style>.st-key-{key}{{border-top-color:{URGENCY_COLOR[urgency]} !important;}}</style>"
+
+
+def section(title: str, sub: str = "", small: bool = False) -> None:
+    """Page or section title with the Mass.gov yellow rule, and an optional grey line under it."""
+    sub_html = f"<span>{esc(sub)}</span>" if sub else ""
+    st.markdown(f'<div class="sec{" small" if small else ""}"><div class="t">{esc(title)}</div>{sub_html}</div>',
+                unsafe_allow_html=True)
