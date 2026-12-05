@@ -24,6 +24,8 @@ def _chips(c: Case) -> str:
     if c.conflicts:
         n = len(c.conflicts)
         chips.append(f'<span class="chip red">⚠ {n} conflict{"s" if n > 1 else ""} in the records</span>')
+    if c.floods:
+        chips.append('<span class="chip amber">🌊 Flood since last inspection</span>')
     if c.lead.notify_town:
         chips.append('<span class="chip amber">Town bridge: notify the town</span>')
     if c.n_signed:

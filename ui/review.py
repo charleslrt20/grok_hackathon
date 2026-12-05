@@ -19,6 +19,7 @@ CHECK_NAME = {
     "identity": "Bridge identity", "inventory": "National Bridge Inventory", "prior": "Previous report",
     "self": "Report vs itself", "rules": "Inspection rules", "work_orders": "Existing work orders",
     "quote": "Quote check", "capacity": "Crew capacity", "winter": "Winter ban", "cold_weather": "Cold weather",
+    "flood": "Flood since last inspection (NOAA + NBI scour code)",
 }
 ACTION_WORD = {"approve": "Approved", "edit": "Approved with changes", "reject": "Rejected"}
 
@@ -62,6 +63,11 @@ def _header(ctx: Ctx, c: Case) -> None:
             st.markdown(f"**⚠ This report doesn't match other records ({n} conflict{'s' if n > 1 else ''}).** "
                         "Each one cites both sides. Check them before you trust the ratings.")
             st.markdown("".join(_flag_box(f) for f in c.conflicts), unsafe_allow_html=True)
+    if c.floods:
+        with st.container(key="panel_flood"):
+            st.markdown("**🌊 Flooding since this inspection.** NOAA recorded flooding in the county after the "
+                        "report was written, and the bridge's scour code needs action.")
+            st.markdown("".join(_flag_box(f) for f in c.floods), unsafe_allow_html=True)
 
 
 def _picker(c: Case) -> DraftWorkOrder:
@@ -193,7 +199,7 @@ def render(ctx: Ctx, report_id: str) -> None:
         # 2 -- classify
         with st.container(key="panel_s2"):
             _step(2, "Classify")
-            shown = {(x.check, x.message) for x in c.conflicts}  # already in the report panel above
+            shown = {(x.check, x.message) for x in c.conflicts + c.floods}  # already in the report panel above
             checks = [x for x in d.flags if x.check not in SCHEDULING and x.level != "info"
                       and (x.check, x.message) not in shown]
             st.markdown(f"The report says **{f.urgency or 'no urgency'}** and **{f.severity or 'no severity'}**. "

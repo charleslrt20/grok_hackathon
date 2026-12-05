@@ -54,7 +54,7 @@ class Report(BaseModel):
 class Flag(BaseModel):
     check: Literal[
         "identity", "inventory", "prior", "self", "rules", "work_orders",
-        "quote", "capacity", "winter", "cold_weather", "code",
+        "quote", "capacity", "winter", "cold_weather", "code", "flood",
     ]
     level: Literal["conflict", "warning", "info"]
     message: str  # plain English, one sentence

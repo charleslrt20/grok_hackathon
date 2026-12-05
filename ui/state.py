@@ -122,6 +122,10 @@ class Case:
         return [f for f in self.flags if f.level == "conflict"]
 
     @property
+    def floods(self) -> list[Flag]:
+        return [f for f in self.flags if f.check == "flood"]
+
+    @property
     def pending(self) -> list[DraftWorkOrder]:
         return [d for d in self.drafts if d.item_id not in self.decisions]
 

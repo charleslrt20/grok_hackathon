@@ -73,6 +73,14 @@ def load_crews() -> pd.DataFrame:
 
 
 @lru_cache(maxsize=1)
+def load_storms() -> pd.DataFrame:
+    """NOAA storm events (PUBLIC). BEGIN_DATE is parsed from BEGIN_YEARMONTH + BEGIN_DAY."""
+    df = pd.read_csv(BRIDGES_DIR / "PUBLIC_storm_events.csv", dtype=str)
+    df["BEGIN_DATE"] = pd.to_datetime(df["BEGIN_YEARMONTH"] + df["BEGIN_DAY"].str.zfill(2), format="%Y%m%d").dt.date
+    return df
+
+
+@lru_cache(maxsize=1)
 def load_unit_costs() -> pd.DataFrame:
     """item_no stays a string ("451.", "909.5") so it matches the bid tab exactly."""
     return pd.read_csv(BRIDGES_DIR / "DERIVED_unit_costs.csv", dtype={"item_no": str, "project_id": str})

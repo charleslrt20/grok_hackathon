@@ -14,6 +14,7 @@ from triage.data import (
     bdept_bin_to_prefix,
     bridge_by_prefix,
     load_bridges,
+    load_storms,
     load_work_orders,
     nbi_ratings,
     rating_int,
@@ -25,6 +26,9 @@ from triage.models import Citation, Finding, Flag, Report
 BRIDGES_FILE = "bridges/DERIVED_bridges.csv"
 HISTORY_FILE = "bridges/DERIVED_rating_history.csv"
 WORK_ORDERS_FILE = "bridges/SIMULATED_work_orders.csv"
+STORMS_FILE = "bridges/PUBLIC_storm_events.csv"
+FLOOD_TYPES = ("Flood", "Flash Flood")
+SCOUR_ACTION = {"0", "1", "2", "3", "4", "U"}  # NBI item 113: 3 or lower is scour critical, 4 needs action
 CODING_GUIDE_FILE = "bridges/rules/PUBLIC_massdot_inspection_handbook/fhwa_nbi_coding_guide_1995.pdf"
 CODING_GUIDE_PAGE = 73
 CODING_GUIDE_QUOTE = (
@@ -438,6 +442,57 @@ def check_work_orders(f: Finding, structure_number: str, work_type: str) -> tupl
     return flags, ids
 
 
+# ---------- flood and scour: NOAA storm events x NBI item 113 ----------
+
+
+def check_flood(r: Report, as_of: date | None = None) -> list[Flag]:
+    """Floods in the bridge's county after this inspection, on a bridge whose scour code needs action.
+
+    Joins PUBLIC NOAA storm events (county FIPS) with NBI item 113 (scour critical) and item 3
+    (county). One warning per report, citing the most recent flood and the NBI row.
+    """
+    from triage.config import AS_OF
+
+    as_of = as_of or AS_OF
+    b = _nbi_bridge(r)
+    if b is None or r.inspection_date is None:
+        return []
+    scour = str(b.get("SCOUR_CRITICAL_113", "")).strip().upper()
+    county = str(b.get("COUNTY_CODE_003", "")).strip()
+    if scour not in SCOUR_ACTION or not county.isdigit():
+        return []
+    s = load_storms()
+    hits = s[
+        s["EVENT_TYPE"].isin(FLOOD_TYPES)
+        & (s["CZ_TYPE"] == "C")
+        & (pd.to_numeric(s["CZ_FIPS"], errors="coerce") == int(county))
+        & (s["BEGIN_DATE"] > r.inspection_date)
+        & (s["BEGIN_DATE"] <= as_of)
+    ]
+    if hits.empty:
+        return []
+    last = hits.sort_values("BEGIN_DATE").iloc[-1]
+    n = len(hits)
+    county_name = str(last["CZ_NAME"]).title()
+    where = str(last.get("BEGIN_LOCATION") or "").strip().title()
+    more = f" ({n} flood events in the county since then)" if n > 1 else ""
+    msg = (f"{last['EVENT_TYPE']} in {county_name} County on {_fmt(last['BEGIN_DATE'])}"
+           f"{' near ' + where if where and where.lower() != 'nan' else ''}, after this {_fmt(r.inspection_date)} "
+           f"inspection{more}. The bridge's scour code is {scour} (NBI item 113: "
+           f"{'scour critical' if scour != '4' else 'foundations stable, action needed to protect them'}). "
+           "Consider a post-flood scour inspection before relying on this report.")
+    narrative = str(last.get("EVENT_NARRATIVE") or last.get("EPISODE_NARRATIVE") or "")
+    return [Flag(
+        check="flood", level="warning", message=msg, report_id=r.report_id,
+        sources=[
+            Citation(file=STORMS_FILE, label="PUBLIC", row=f"EVENT_ID={last['EVENT_ID']}",
+                     quote=narrative[:200] if narrative.lower() != "nan" else ""),
+            Citation(file=BRIDGES_FILE, label="DERIVED", row=f"STRUCTURE_NUMBER_008={b['STRUCTURE_NUMBER_008']}",
+                     quote=f"SCOUR_CRITICAL_113 = {scour}"),
+        ],
+    )]
+
+
 # ---------- all report-level checks ----------
 
 
@@ -450,4 +505,5 @@ def run_report_checks(r: Report, all_reports: list[Report]) -> list[Flag]:
         + check_rules(r)
         + check_quotes(r)
         + check_prior(r, find_previous(r, all_reports))
+        + check_flood(r)
     )

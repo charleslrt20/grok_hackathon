@@ -31,7 +31,7 @@ DISTRICT_FILTERS = {
     "Towns": lambda d: d.owner == "Town",
     "All": lambda d: True,
 }
-PAGES = ["Most urgent", "Map", "All reports", "Work orders", "Conflicts", "Read a new report", "Audit log", "Impact"]
+PAGES = ["Most urgent", "Map", "All reports", "Work orders", "Conflicts", "Read a new report", "Memo to the Director", "Letters to towns", "Impact"]
 
 SITE_GUIDE = """\
 THE APP (Bridge Inspection Triage, a prototype for MassDOT District Bridge Engineers):
@@ -41,8 +41,9 @@ the engineer must type a name before any sign-off.
 "Map" (bridges by urgency), "All reports" (searchable table of every report).
 - "More" menu: "Work orders" (approved drafts, cost by crew, CSV download in the district's format), \
 "Conflicts" (reports whose numbers disagree with other records), "Read a new report" (Grok reads a scanned \
-PDF live and drafts work orders), "Audit log" (every model call, fired check, decision and export; JSONL \
-download), "Impact" (time and cost savings for the pitch).
+PDF live and drafts work orders), "Memo to the Director" (Grok drafts a cited one-page memo to the District \
+Highway Director from the approved or most urgent work orders), "Letters to towns" (Grok drafts a notice to the \
+town that owns a bridge, with a Municipal Small Bridge Program eligibility check: town-owned, span 10-20 ft), "Impact" (time and cost savings for the pitch).
 - Opening a report shows a step-by-step review: 1) the finding and the cited page of the PDF with the quote \
 highlighted, 2) checks that fired (conflicts, warnings), 3) the proposed work (work type, crew, earliest \
 start, editable), 4) cost range from real MassDOT bid prices, 5) sign-off: Approve, Edit or Reject (reject \
@@ -50,7 +51,8 @@ needs a reason). "Next urgent report" moves on. Nothing is final until an engine
 
 HOW THE PIPELINE WORKS: Read (Grok extracts findings with a quote and page; code verifies the quote) -> \
 Check (deterministic cross-checks: identity, report vs NBI inventory, report vs itself, FHWA inspection \
-interval rule, previous report, existing work orders) -> Plan (work type, crew, earliest start incl. the \
+interval rule, previous report, existing work orders, NOAA floods in the county since the inspection on a bridge \
+whose NBI scour code needs action) -> Plan (work type, crew, earliest start incl. the \
 Dec 1-Mar 31 winter ban on deck and joint work, hours, cost) -> Explain -> Sign off.
 Severity: Minor < Moderate < Severe < Critical. Urgency: Schedule < Prioritize < ASAP < Immediate. \
 NBI condition ratings 0-9, 4 or lower is Poor. "N" = not applicable.

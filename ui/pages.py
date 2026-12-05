@@ -1,7 +1,6 @@
-"""The other pages: approved work orders and cost, reports to check, read a new report, audit log."""
+"""The other pages: approved work orders and cost, reports to check, read a new report."""
 
 import io
-import json
 
 import pandas as pd
 import streamlit as st
@@ -93,18 +92,3 @@ def read_new(ctx: Ctx) -> None:
         return
     with st.container(key="panel_live"):
         render_live_tab(ctx.run)
-
-
-def audit(ctx: Ctx) -> None:
-    events = ctx.store.events(limit=5000)
-    section("Audit log", f"{len(events)} events, newest first. Append-only: every model call, check and sign-off.")
-    kinds = sorted({e["kind"] for e in events})
-    chosen = st.pills("Event kinds", kinds, default=kinds, selection_mode="multi", label_visibility="collapsed")
-    shown = [e for e in events if e["kind"] in (chosen or [])]
-    if shown:
-        st.dataframe(pd.DataFrame([{"#": e["id"], "When (UTC)": e["at"][:19].replace("T", " "), "What": e["kind"],
-                                    "Details": json.dumps(e["payload"])} for e in shown]),
-                     hide_index=True, width="stretch", height=480)
-    st.download_button("Download audit log (JSONL)", "\n".join(json.dumps(e) for e in reversed(events)),
-                       f"audit_run{ctx.run_id}.jsonl", "application/jsonl",
-                       on_click=_log_export, args=(ctx, "audit", len(events)))
