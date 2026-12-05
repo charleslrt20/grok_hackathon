@@ -11,7 +11,7 @@ import streamlit as st
 st.set_page_config(page_title="Bridge Inspection Triage", page_icon="🌉", layout="wide",
                    initial_sidebar_state="collapsed")
 
-from ui import home, impact, pages, review, state  # noqa: E402 - set_page_config must run first
+from ui import assistant, home, impact, pages, review, state  # noqa: E402 - set_page_config must run first
 from ui.theme import esc, inject  # noqa: E402
 
 inject()
@@ -77,6 +77,7 @@ with st.container(key="banner"):
     )
     st.button("Read a new report  ▸", key="banner_read", on_click=go, args=("Read a new report",))
 ctx = state.build(store, run_id, run, is_preview, district)
+assistant.render(ctx)  # floating "Ask Grok" bubble, bottom right (ui/assistant.py)
 
 # -- tab bar ------------------------------------------------------------------
 page = st.session_state.get("page", "Most urgent")
