@@ -21,21 +21,45 @@ The branch `achille/map` fills the dashboard's map slot (`ui/map_panel.py`, the 
   current district opens its report in the review screen.
 - An **explainer** under the map covers what NBI, the 0–9 ratings, Poor and Rated 5 mean.
 
-**The public interface is unchanged:** `render_map(cases)`. `ui/home.py` already calls
-`render_map(ctx.cases)`, so **no change to `home.py` is needed**. The map looks up the other
-districts' reports itself (`_all_cases()` in `ui/map_panel.py`).
+**Its interface is** `render_map(cases)`. It looks up the other districts' reports itself
+(`_all_cases()` in `ui/map_panel.py`).
 
-## The commits on `achille/map` (on top of `main` at cff1f3a)
+## Read this first: `main` now has its own map (since 299486f)
+
+Paul's commit `299486f` ("Mass.gov-style header, Mass511-style map") replaced the Map tab.
+`ui/home.py: map_page()` now draws **its own Leaflet map** (`ui/widgets.py: bridge_map`, with
+coordinates from `ui/geo.py`), with a filter sidebar and a bridge panel. It **no longer calls
+`render_map`**. So merging this branch adds `ui/map_panel.py` without errors, **but nothing
+shows it**. Before you change any code, ask the user and Paul which option they want:
+
+- **Option A (recommended): keep Paul's map and port the features it lacks.** Use
+  `ui/map_panel.py` as the reference and the data source. These parts are plain Python and
+  framework-free, so his component can use them directly:
+  - `condition_class()` and `CONDITION_STYLE`: the "Bridge condition (NBI)" view (Poor, Rated 5,
+    Fair, Good).
+  - `EXPLAINER`: what NBI, the 0–9 ratings, Poor and Rated 5 mean, including the measured 8% of
+    rated-5 bridges that were Poor two years later.
+  - `nbi_points()`, `_inventory()` and `_statewide()`: hover cards for the 200 bridges without
+    findings and the 5,111 statewide bridges.
+  - `ui/ma_boundary.json`: the Massachusetts outline. In Leaflet, mask with an inverted polygon
+    (world ring + MA holes) and set `maxBounds` to the state. Leaflet *can* stop panning, which
+    pydeck could not.
+  - `_all_cases()` and `_district_of()`: show other districts' priorities, lighter.
+- **Option B: use this map in the Map tab.** In `ui/home.py: map_page()`, replace the right
+  column's `bridge_map(...)` with `render_map(ctx.cases)` (and keep or drop Paul's sidebar). This
+  loses his sidebar's click-to-focus behaviour unless you wire it in.
+
+## The commits on `achille/map` (on top of `main` at 299486f)
 
 | Commit | Contents | Needed for the dashboard map? |
 |---|---|---|
-| `0fdc3ff` | Standalone Leaflet map (`map/`) + `scripts/build_map_data.py` | No |
-| `59cee85` | Built map data `map/data/` (2.7 MB, PUBLIC/DERIVED/SIMULATED) | Only for the faint statewide dots |
-| `0c08683` | `ui/map_panel.py`, `ui/ma_boundary.json`, `tests/test_map_panel.py` | **Yes** |
+| `5ae798e` | Standalone Leaflet map (`map/`) + `scripts/build_map_data.py` | No |
+| `c0d4806` | Built map data `map/data/` (2.7 MB, PUBLIC/DERIVED/SIMULATED) | Only for the faint statewide dots |
+| `5976f29` | `ui/map_panel.py`, `ui/ma_boundary.json`, `tests/test_map_panel.py` | **Yes** |
 
 Without `map/data/`, the dashboard map still works. It just leaves out the 5,111 statewide dots,
 and the "All MA bridges" checkbox greys out. Ask the user whether the team wants data in git
-before you take `59cee85`.
+before you take `c0d4806`.
 
 ## Steps
 
@@ -43,9 +67,9 @@ before you take `59cee85`.
    Achille to push it.
 2. On a clean `main` (`git status` shows nothing), choose **one**:
    - Everything: `git merge origin/achille/map` (fast-forward).
-   - Dashboard map only: `git cherry-pick 0c08683`. If `main` has moved on and `ui/map_panel.py`
-     conflicts, keep the branch version. Then check that `render_map(cases)` is still the only
-     thing `ui/home.py` imports from it.
+   - Dashboard map only: `git cherry-pick 5976f29`. If `ui/map_panel.py` conflicts, keep the
+     branch version (on `main` it is still the original placeholder).
+   - Then do Option A or B above. Merging alone shows nothing new in the Map tab.
 3. `pip install -r requirements.txt`. No new package is needed: pydeck ships with Streamlit.
 4. `pytest -q`. Everything should pass, including the 11 tests in `tests/test_map_panel.py`.
 5. Look at it in a real browser. The headless tests can't catch rendering bugs in the browser.
@@ -60,7 +84,9 @@ before you take `59cee85`.
 
 ## Task: use the new Mayflower colours
 
-The map was built before the Mayflower restyle, so it hard-codes its own colours. Make
+This applies to whichever map ends up in the Map tab. Paul's map currently uses the theme's
+`URGENCY_COLOR` (the warm trio below). This branch's map was built before the Mayflower restyle,
+so it hard-codes its own colours. Make
 `ui/theme.py` the single source of truth, and make the map read from it.
 
 **Constraint from the user:** the colour coding must stay **easy to tell apart on small dots**.
@@ -122,8 +148,8 @@ If a colour's *meaning* changes (for example "amber" becoming yellow), also upda
 - **Clicks only open reports from the `cases` layer** (`event.selection["objects"]["cases"]`).
   Keep that layer id. Other-district dots are hover-only on purpose: the review screen only
   opens reports from the current district.
-- **The selection key includes `list_ver`**, so coming back from a report doesn't reopen it.
-  Keep `key=f"bridge_map_{view}_{list_ver}"`.
+- **The selection key includes `list_ver`** (Option B), so coming back from a report doesn't
+  reopen it. Keep `key=f"bridge_map_{view}_{list_ver}"`.
 - **The map relies on** `ui.state.DISTRICTS`, `build`, `preview_store`, `open_report` and `Case`,
   and on `triage.explain._clean_place`. If you rename any of them, update `ui/map_panel.py`.
 - **The basemap is Carto's light map and needs internet.** If it's blocked, the dots and the
@@ -131,10 +157,11 @@ If a colour's *meaning* changes (for example "amber" becoming yellow), also upda
 
 ## Done when
 
+- The user and Paul have picked Option A or B, and the Map tab shows the result.
 - `pytest -q` passes.
 - The Map tab shows only Massachusetts, in Mayflower colours, in both views.
 - Urgency colours are easy to tell apart and match the report cards (or the difference is a
   documented decision).
 - Hover cards read cleanly, with no `&amp;` and no `{field}`.
 - A click opens the report.
-- No hard-coded colour is left in `ui/map_panel.py` except through `ui/theme.py`.
+- No hard-coded colour is left in the map code except through `ui/theme.py`.
