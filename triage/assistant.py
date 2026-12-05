@@ -16,6 +16,15 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from triage.audit import log_event
+from triage.guardrails import (
+    ASSISTANT_GUARDRAILS,
+    BLOCKED_REPLY,
+    check_question,
+    check_reply,
+    clamp_tool_args,
+    clean_reply,
+    log_blocked,
+)
 from triage.config import AS_OF, URGENCY_RANK
 from triage.data import load_bridges, load_crews, load_work_orders, rating_int
 from triage.models import Decision, DraftWorkOrder, Flag, Report, RunResult
@@ -23,6 +32,7 @@ from triage.models import Decision, DraftWorkOrder, Flag, Report, RunResult
 DEFAULT_MODEL = "grok-4.6"
 MAX_TOOL_ROUNDS = 5
 MAX_HISTORY = 12  # past chat messages sent back to Grok
+MAX_HISTORY_CHARS = 2000  # per past message
 FOLLOWUP_MARK = "FOLLOWUPS:"
 
 DISTRICT_FILTERS = {
@@ -399,7 +409,7 @@ def call_tool(k: Knowledge, name: str, arguments: str | dict | None) -> str:
         if not isinstance(args, dict):
             raise ValueError("arguments must be an object")
         fn = _IMPL.get(name)
-        out = fn(k, **args) if fn else {"error": f"Unknown tool {name}."}
+        out = fn(k, **clamp_tool_args(args)) if fn else {"error": f"Unknown tool {name}."}
     except Exception as exc:  # noqa: BLE001 - tool errors go back to the model, never crash the UI
         out = {"error": f"{type(exc).__name__}: {exc}"}
     return json.dumps(out, default=str)[:12000]
@@ -451,9 +461,14 @@ def ask(client, k: Knowledge, history: list[dict], question: str, model: str | N
     """
     model = model or os.environ.get("GROK_ASSISTANT_MODEL") or os.environ.get("GROK_MODEL", DEFAULT_MODEL)
     k.actions = []
+    gate = check_question(question)
+    if not gate.ok:  # off-topic, prompt injection, too long: answered without calling Grok
+        log_blocked("assistant", "question", gate.reason, question)
+        return Answer(gate.reply, starter_questions(k)[:3], [])
     messages: list[dict] = [
-        {"role": "system", "content": RULES + "\n" + SITE_GUIDE + "\n" + context_line(k)},
-        *[{"role": m["role"], "content": m["content"]} for m in history[-MAX_HISTORY:]],
+        {"role": "system", "content": RULES + "\n" + SITE_GUIDE + "\n" + context_line(k) + "\n\n" + ASSISTANT_GUARDRAILS},
+        *[{"role": m["role"], "content": str(m["content"])[:MAX_HISTORY_CHARS]}
+          for m in history[-MAX_HISTORY:] if m.get("role") in ("user", "assistant")],
         {"role": "user", "content": question},
     ]
     qhash = hashlib.sha256(question.encode()).hexdigest()[:16]
@@ -474,7 +489,13 @@ def ask(client, k: Knowledge, history: list[dict], question: str, model: str | N
                 text, followups = split_followups(msg.content or "")
                 if not text:
                     text = "I could not find an answer to that. Try asking about a bridge number or a tab."
-                return Answer(text, followups or starter_questions(k)[:3], list(k.actions))
+                reason = check_reply(text)
+                if reason:  # never show it: fixed reply, no buttons
+                    log_blocked("assistant", "reply", reason, text)
+                    return Answer(BLOCKED_REPLY, starter_questions(k)[:3], [])
+                followups = [q for q in followups if check_question(q).ok and not check_reply(q)]
+                actions = [a | {"label": clean_reply(a["label"])} for a in k.actions if not check_reply(a["label"])]
+                return Answer(clean_reply(text), followups or starter_questions(k)[:3], actions)
             messages.append({
                 "role": "assistant",
                 "content": msg.content or "",

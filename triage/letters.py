@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from triage.config import AS_OF, PROMPT_VERSION, URGENCY_RANK
 from triage.data import load_bridges
 from triage.explain import _clean_place
+from triage.guardrails import WRITING_GUARDRAILS, safe_text
 from triage.models import DraftWorkOrder, Flag
 
 M_PER_FT = 0.3048
@@ -68,7 +69,7 @@ MEMO_SYSTEM = (
     "any; 'Decisions needed from you' (e.g. contractor funding, crew priority); one line saying items are "
     "drafts until signed and SIMULATED findings are synthetic test data, if any are SIMULATED. Under 350 words. "
     "Leave the signature as the engineer name given. Reply as JSON with 'subject' and 'body' (plain text)."
-)
+) + WRITING_GUARDRAILS
 
 
 def memo_facts(drafts: list[DraftWorkOrder], district_name: str, engineer: str, approved: bool,
@@ -118,7 +119,8 @@ def draft_memo(client, fx: dict) -> tuple[Letter, bool]:
                                  {"role": "user", "content": json.dumps(fx, default=str)}], Letter,
                         audit={"purpose": "director_memo", "prompt_version": PROMPT_VERSION,
                                "items": len(fx["items"])})
-        return out, True
+        checked = _checked(out, "director_memo")
+        return (checked, True) if checked else (template_memo(fx), False)
     except Exception:  # noqa: BLE001 - the template keeps the page useful offline
         return template_memo(fx), False
 
@@ -180,7 +182,13 @@ TOWN_SYSTEM = (
     "them to contact the district about options without naming any other program. If any finding is "
     "SIMULATED, add one line that it is synthetic test data. Under 300 words. Sign as the engineer given, "
     "District Bridge Engineer, with the district office. Reply as JSON with 'subject' and 'body'."
-)
+) + WRITING_GUARDRAILS
+
+
+def _checked(out: Letter, purpose: str) -> Letter | None:
+    """The letter with links and paths removed, or None if it fails the guardrails (use the template)."""
+    subject, body = safe_text(out.subject, purpose), safe_text(out.body, purpose)
+    return Letter(subject=subject, body=body) if subject and body else None
 
 
 def town_facts(drafts: list[DraftWorkOrder], engineer: str) -> dict:
@@ -222,6 +230,7 @@ def draft_town_letter(client, fx: dict) -> tuple[Letter, bool]:
         out = chat_json(client, [{"role": "system", "content": TOWN_SYSTEM},
                                  {"role": "user", "content": json.dumps(fx, default=str)}], Letter,
                         audit={"purpose": "town_letter", "prompt_version": PROMPT_VERSION, "bridge": fx["bridge"]})
-        return out, True
+        checked = _checked(out, "town_letter")
+        return (checked, True) if checked else (template_town(fx), False)
     except Exception:  # noqa: BLE001
         return template_town(fx), False

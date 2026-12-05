@@ -11,6 +11,7 @@ import os
 import streamlit as st
 
 from triage.assistant import Knowledge, ask, starter_questions
+from triage.guardrails import MAX_QUESTION_CHARS
 from ui import state
 from ui.theme import BAY_BLUE, BAY_BLUE_DARK, BAY_BLUE_LIGHTEST, LINE, MUTED
 
@@ -109,7 +110,8 @@ def render(ctx) -> None:
                         'It can take you to any report or tab. Only you sign off.</p>', unsafe_allow_html=True)
 
             box = st.container(height=400, border=False)
-            typed = st.chat_input("Ask about a bridge, a finding or the app…", key="ai_input")
+            typed = st.chat_input("Ask about a bridge, a finding or the app…", key="ai_input",
+                                  max_chars=MAX_QUESTION_CHARS)
             question = typed or st.session_state.pop(PENDING, None)
 
             with box:

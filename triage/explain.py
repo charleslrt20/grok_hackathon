@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from triage.config import PROMPT_VERSION
 from triage.data import load_bridges
 from triage.grok import GrokError, chat_json
+from triage.guardrails import WRITING_GUARDRAILS, safe_text
 from triage.models import DraftWorkOrder
 from triage.store import get_store
 
@@ -27,7 +28,7 @@ SYSTEM = (
     "Say which bridge and element, what is wrong, and what is proposed and when. "
     "If label is SIMULATED, end with '(simulated finding)'. "
     'Reply as JSON: {"sentence": "..."}'
-)
+) + WRITING_GUARDRAILS
 
 
 class Explanation(BaseModel):
@@ -112,7 +113,7 @@ def _cache_key(d: DraftWorkOrder, fx: dict) -> str:
 
 
 def _acceptable(sentence: str, d: DraftWorkOrder) -> str | None:
-    s = " ".join(sentence.split())
+    s = " ".join((safe_text(sentence, "explain") or "").split())
     if not s or len(s.replace("(simulated finding)", "").split()) > MAX_WORDS:
         return None
     if d.finding.citation.label == "SIMULATED" and "simulated" not in s.lower():

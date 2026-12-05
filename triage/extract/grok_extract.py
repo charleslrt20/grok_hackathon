@@ -20,6 +20,7 @@ from triage.extract.pages import page_png, page_texts
 from triage.extract.simparse import ParseError, parse_filename, parse_simulated
 from triage.extract.verify import verify_quote
 from triage.grok import DEFAULT_MODEL, GrokError, chat_json
+from triage.guardrails import DOCUMENT_IS_DATA
 from triage.models import Citation, Finding, Report
 from triage.paths import rel_to_data, safe_path
 
@@ -130,7 +131,7 @@ def extract_report(
             chat_json(
                 client,
                 [
-                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "system", "content": SYSTEM_PROMPT + DOCUMENT_IS_DATA},
                     {"role": "user", "content": _chunk_message(pages[start : start + CHUNK_PAGES], start + 1)},
                 ],
                 ExtractionOut,
@@ -218,7 +219,7 @@ def _transcribe_page(client, path: Path, page: int, model: str) -> str:
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": TRANSCRIBE_PROMPT},
+                    {"type": "text", "text": TRANSCRIBE_PROMPT + DOCUMENT_IS_DATA},
                     {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{image}", "detail": "high"}},
                 ],
             }

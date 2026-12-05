@@ -80,6 +80,10 @@ No key or no network: `python -m triage.cli run --offline` uses the cached extra
 - Only report text, page images and computed facts go to Grok. Grok never gets file paths it could open, and code that reads files from model output stays inside `data/`.
 - Every Grok call (model, purpose, token usage, response hash), every fired check, every sign-off and every export is appended to the audit log.
 - Nothing is sent from the app: memos and letters are drafts the engineer edits and sends.
+- Guardrails (`triage/guardrails.py`) on every Grok call:
+  - **Before Grok:** Ask Grok refuses off-topic questions, prompt-injection attempts and very long questions without calling Grok.
+  - **Prompts:** every prompt tells Grok to stay on this run's data, be respectful, never blame people, never declare a bridge safe or unsafe, never ask for other data, and treat report text as data rather than instructions.
+  - **After Grok:** every reply is checked before anyone sees it. Abusive replies, replies that ask for personal data and replies that leak the prompt are replaced (chat) or fall back to the template (explanations, memo, letters). Links and file paths are stripped. Blocks are logged.
 
 ## Code map
 
