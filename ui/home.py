@@ -164,14 +164,14 @@ def _chart(bridges: list[Bridge], colors: dict, key: str):
     by_part = alt.selection_point(name="part", fields=["part"], bind="legend")
     x = alt.X("urgency:N", scale=alt.Scale(domain=order), title=None,
               axis=alt.Axis(labelAngle=0, labelFontSize=13, labelFontWeight="bold", labelColor=alt.expr(label_color),
-                            labelPadding=8, ticks=False, domainColor=LINE))
-    bars = alt.Chart(df).mark_bar(size=46, stroke="#fff", strokeWidth=1, cursor="pointer").encode(
+                            labelPadding=8, ticks=False, domainColor=LINE, labelOverlap=False, labelLimit=0))
+    bars = alt.Chart(df).mark_bar(size=38, stroke="#fff", strokeWidth=1, cursor="pointer").encode(
         x=x,
         y=alt.Y("sum(bridges):Q", title="Bridges",
                 axis=alt.Axis(tickMinStep=1, format="d", gridColor="#ececec", domain=False, titleColor=MUTED)),
         color=alt.Color("part:N", scale=alt.Scale(domain=parts, range=[PART_COLOR[p] for p in parts]),
                         legend=alt.Legend(title="Part of the bridge", orient="bottom", direction="horizontal",
-                                          columns=3, labelFontSize=12, titleFontSize=12, symbolType="square",
+                                          columns=2, labelFontSize=12, titleFontSize=12, symbolType="square",
                                           titleColor=MUTED, labelColor=INK)),
         order=alt.Order("part:N"),
         opacity=alt.condition(by_urg & by_part, alt.value(1.0), alt.value(0.25)),

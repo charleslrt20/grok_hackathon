@@ -33,9 +33,19 @@ MORE = {
 }
 
 
+NAV_POPOVERS = ("nav_more", "ai_pop")  # closed after every navigation
+
+
+def close_popovers() -> None:
+    for k in NAV_POPOVERS:
+        if k in st.session_state:
+            st.session_state[k] = False
+
+
 def go(page: str) -> None:
     st.session_state["page"] = page
     state.close_report()
+    close_popovers()
 
 
 LOGO = ("<svg viewBox='0 0 48 48' width='46' height='46' aria-hidden='true'><circle cx='24' cy='24' r='22' "
@@ -93,7 +103,7 @@ with st.container(key="tabbar"):
     with cols[-1]:
         if page in MORE:
             st.markdown('<div class="more-on"></div>', unsafe_allow_html=True)
-        with st.popover(page if page in MORE else "More"):
+        with st.popover(page if page in MORE else "More", key="nav_more", on_change="rerun"):
             for label in MORE:
                 st.button(label, key=f"more_{label}", width="stretch", on_click=go, args=(label,))
 

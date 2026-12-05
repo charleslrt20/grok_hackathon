@@ -42,6 +42,15 @@ TABLE_CSS = """
 .rt tr.dragging td { opacity:.4; }
 .rt tr.over-top td { box-shadow: inset 0 3px 0 #14558f; }
 .rt tr.over-bot td { box-shadow: inset 0 -3px 0 #14558f; }
+.rt { overflow-x:auto; }
+@media (max-width: 1300px) {
+  .rt table { font-size:.88rem; }
+  .rt th { font-size:.74rem; letter-spacing:.02em; padding:.6rem .4rem; }
+  .rt td { padding:.55rem .4rem; }
+  .rt td.urg { width:auto; }
+  .rt th { white-space:normal; }
+  .rt td.money { white-space:normal; min-width:4.5rem; }
+}
 """
 
 TABLE_JS = """

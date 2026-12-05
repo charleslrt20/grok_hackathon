@@ -199,12 +199,12 @@ button[data-variant="segmented_control"] {{ min-height:2.5rem; padding: 0 1rem; 
 .stepnum i {{ font-style:normal; width:28px; height:28px; border-radius:50%; background:var(--accent); color:#fff;
   display:flex; align-items:center; justify-content:center; font-size:.9rem; }}
 .quote {{ border-left:4px solid var(--accent); background:{BAY_BLUE_LIGHTEST}; padding:.7rem .9rem; font-size:1.05rem; }}
-.src {{ color:var(--muted); font-size:.88rem; margin-top:.35rem; }}
+.src {{ color:var(--muted); font-size:.88rem; margin-top:.35rem; margin-bottom:.6rem; }}
 .conf {{ border-left:6px solid {RED}; background:{RED_LIGHTEST}; padding:.7rem .9rem; margin-bottom:.5rem; }}
 .conf.warn {{ border-left-color:{YELLOW}; background:{YELLOW_LIGHTEST}; }}
 .conf.info {{ border-left-color:{BAY_BLUE}; background:{BAY_BLUE_LIGHTEST}; }}
 .conf b {{ display:block; margin-bottom:.15rem; }}
-.conf .src {{ margin-top:.25rem; }}
+.conf .src {{ margin-top:.25rem; margin-bottom:0; }}
 .big-cost {{ font-size:2.1rem; font-weight:700; line-height:1.1; }}
 .tag {{ display:inline-block; font-size:.72rem; font-weight:700; letter-spacing:.05em; padding:.05rem .4rem;
   border-radius:2px; color:#fff; vertical-align:middle; }}
@@ -248,6 +248,33 @@ button[data-variant="segmented_control"][data-selected="true"] {{ background:{MU
 
 /* tables */
 [data-testid="stDataFrame"] {{ border:1px solid var(--line); }}
+
+/* == layout fixes from the visual audit (Louis) == */
+/* header bands line up with the page content at every width (content has 5rem side padding below 1400px) */
+.st-key-mgstrip, .st-key-bluebar, .st-key-mghead, .st-key-banner, .st-key-tabbar {{
+  padding-left: max(5rem, calc(50vw - 620px)) !important; padding-right: max(5rem, calc(50vw - 620px)) !important; }}
+@media (max-width: 735px) {{
+  .st-key-mgstrip, .st-key-bluebar, .st-key-mghead, .st-key-banner, .st-key-tabbar {{
+    padding-left: 1rem !important; padding-right: 1rem !important; }} }}
+/* Streamlit 1.68 text inputs: stTextInputRootElement (the old data-baseweb="input" no longer exists) */
+.st-key-search [data-testid="stTextInputRootElement"] {{ height:3.3rem; border:2px solid {LINE} !important;
+  border-right:none !important; border-radius:0 !important; background:#fff; }}
+.st-key-search input {{ background:#fff; }}
+.st-key-search_btn button {{ height:3.3rem; }}
+.st-key-bluebar [data-testid="stTextInputRootElement"] {{ background:#fff; border-color:#fff; }}
+.st-key-bluebar input {{ background:#fff; }}
+.st-key-bluebar [data-testid="stSelectbox"] div:has(> input) {{ background:#fff; border-color:#fff; }}
+.st-key-search_btn button {{ white-space:nowrap; }}
+@media (max-width: 1200px) {{ .st-key-search_btn button {{ letter-spacing:.04em; padding-left:.4rem; padding-right:.4rem; }} }}
+/* the active-"More" marker must not add height to the tab bar */
+.st-key-tabbar [data-testid="stElementContainer"]:has(.more-on) {{ position:absolute; width:0; height:0; margin:0; overflow:hidden; }}
+/* card title: room between the bridge number and the map link; dates never break mid-date */
+[class*="st-key-cmap_"] {{ margin-top:.2rem; }}
+.c-top {{ flex-wrap:wrap; row-gap:.35rem; }}
+.c-date {{ white-space:nowrap; }}
+/* room at the bottom so the Ask Grok bubble never covers the last row */
+.block-container {{ padding-bottom: 7rem; }}
+[data-testid="stButtonGroup"] > div:has(> button[data-variant="pills"]) {{ gap:.45rem; flex-wrap:wrap; }}
 </style>
 """
 

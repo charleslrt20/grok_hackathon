@@ -29,6 +29,8 @@ CSS = f"""
 .st-key-ai_fab [data-testid="stPopover"] button:hover {{ background: {BAY_BLUE_DARK} !important; transform: translateY(-2px); }}
 .st-key-ai_fab [data-testid="stPopover"] button p {{ color: #fff !important; }}
 div[data-testid="stPopoverBody"]:has(.ai-head) {{ width: min(460px, 94vw) !important; max-width: 94vw !important; }}
+/* popover body is capped at 70vh; the scroll box sits in a fixed-height flex parent */
+div:has(> .st-key-ai_box), .st-key-ai_box {{ max-height: clamp(160px, calc(70vh - 220px), 400px) !important; }}
 .ai-head {{ display: flex; align-items: center; gap: .6rem; margin-bottom: .2rem; }}
 .ai-head .orb {{ width: 30px; height: 30px; border-radius: 50%; background: {BAY_BLUE}; color: #fff;
   display: flex; align-items: center; justify-content: center; font-size: 16px; }}
@@ -57,6 +59,7 @@ def _queue(q: str) -> None:
 
 
 def _go(action: dict) -> None:
+    st.session_state["ai_pop"] = False  # close the chat so the user sees where they landed
     if action.get("report_id"):
         state.open_report(action["report_id"], action.get("item_id"))
     elif action.get("page"):
@@ -100,7 +103,7 @@ def render(ctx) -> None:
     )
 
     with st.container(key="ai_fab"):
-        with st.popover("✦ Ask Grok"):
+        with st.popover("✦ Ask Grok", key="ai_pop", on_change="rerun"):
             head, clear = st.columns([5, 1])
             head.markdown('<div class="ai-head"><span class="orb">✦</span><b>Bridge assistant</b></div>',
                           unsafe_allow_html=True)
@@ -109,7 +112,7 @@ def render(ctx) -> None:
             st.markdown('<p class="ai-sub">Answers from this run\'s reports and bridge data, with sources. '
                         'It can take you to any report or tab. Only you sign off.</p>', unsafe_allow_html=True)
 
-            box = st.container(height=400, border=False)
+            box = st.container(height=400, border=False, key="ai_box")
             typed = st.chat_input("Ask about a bridge, a finding or the app…", key="ai_input",
                                   max_chars=MAX_QUESTION_CHARS)
             question = typed or st.session_state.pop(PENDING, None)
