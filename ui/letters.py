@@ -14,7 +14,7 @@ from triage.letters import (
     town_facts,
 )
 from ui.state import DISTRICT_LONG, Ctx
-from ui.theme import esc, section
+from ui.theme import esc, fold_sources, section
 
 MEMO_ITEMS = 8
 
@@ -95,8 +95,10 @@ def town_letters(ctx: Ctx) -> None:
                     + (" · priority (Poor or posted)" if e.get("eligible") and e.get("priority") else ""),
                     unsafe_allow_html=True)
         st.markdown("".join(f'<div class="src">{esc(x)}</div>' for x in e.get("reasons", [])), unsafe_allow_html=True)
-        st.caption(f"Rules: {PROGRAM_FILE.rsplit('/', 1)[-1]} (span 10–20 ft; Phase 1 design up to $100k, "
-                   "Phase 2 construction up to $500k). Bridge facts: DERIVED_bridges.csv (NBI 2025).")
+        st.markdown(fold_sources([
+            f'<div class="src">Rules: {esc(PROGRAM_FILE.rsplit("/", 1)[-1])} (span 10–20 ft; Phase 1 design up to '
+            '$100k, Phase 2 construction up to $500k)</div>',
+            '<div class="src">Bridge facts: DERIVED_bridges.csv (NBI 2025)</div>']), unsafe_allow_html=True)
     key = f"town_{bridge}"
     if st.button("✦ Draft the letter with Grok", type="primary", key=f"{key}_go"):
         fx = town_facts(drafts, st.session_state.get("engineer", ""))

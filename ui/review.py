@@ -12,7 +12,7 @@ from ui import actions
 from ui.geo import coords
 from ui.state import (Case, Ctx, close_report, district_crews, money, open_report, show_on_map,
                       where, work_types)
-from ui.theme import MUTED, URGENCY_DOT, esc, section, tag, urgency_pill
+from ui.theme import MUTED, URGENCY_DOT, esc, fold_sources, section, tag, urgency_pill
 
 CATEGORIES = ["Emergency", "Repair", "Preventive", "Routine"]
 SCHEDULING = {"capacity", "winter", "cold_weather", "work_orders"}
@@ -38,7 +38,7 @@ def _flag_box(f: Flag) -> str:
     cls = {"conflict": "conf", "warning": "conf warn"}.get(f.level, "conf info")
     head = {"conflict": "Doesn't match", "warning": "Watch out", "info": "Note"}[f.level]
     return (f'<div class="{cls}"><b>{head} · {esc(CHECK_NAME.get(f.check, f.check))}</b>{esc(f.message)}'
-            + "".join(_src(s) for s in f.sources) + "</div>")
+            + fold_sources([_src(s) for s in f.sources]) + "</div>")
 
 
 def _header(ctx: Ctx, c: Case) -> None:
@@ -185,14 +185,15 @@ def render(ctx: Ctx, report_id: str) -> None:
         with st.container(key="panel_s1"):
             _step(1, "What the inspector found")
             qty = f" · {f.quantity:g} {f.unit}" if f.quantity else ""
+            check = {True: "✓ quote found on the page", False: "✗ quote NOT found on the cited page",
+                     None: "quote not checked"}[f.citation.verified]
+            found_src = fold_sources([_src(f.citation.model_copy(update={"quote": None}))], f"Source · {check}")
             st.markdown(
                 f"""<div style="margin-bottom:.5rem">{urgency_pill(f.urgency)}
                       <b style="margin-left:.4rem">{esc(f.severity or "Severity not stated")}</b>
                       <span style="color:{MUTED}"> · {esc(f.element)} ({esc(f.component)}){esc(qty)}</span></div>
                     <div class="quote">“{esc(f.citation.quote or f.description)}”</div>
-                    <div class="src">{tag(f.citation.label)} {esc(where(f.citation))} · {
-                        {True: "✓ quote found on the page", False: "✗ quote NOT found on the cited page",
-                         None: "quote not checked"}[f.citation.verified]}</div>""",
+                    {found_src}""",
                 unsafe_allow_html=True,
             )
             if d.explanation:
@@ -257,7 +258,7 @@ def render(ctx: Ctx, report_id: str) -> None:
                 st.markdown(
                     f"""<div style="margin-top:.4rem">{esc(cb.assumption)}, at pay item <b>{esc(cb.pay_item)}</b>
                         ({esc(cb.description.lower())}): ${cb.unit_low:,.0f} to ${cb.unit_high:,.0f} per {esc(cb.unit)}.</div>
-                        {_src(cb.citation)}
+                        {fold_sources([_src(cb.citation)], "Source of the unit price")}
                         <div class="src">Material only: access, shoring and traffic control are not included.</div>""",
                     unsafe_allow_html=True,
                 )

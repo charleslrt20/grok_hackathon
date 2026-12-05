@@ -12,7 +12,7 @@ import streamlit as st
 from triage import actions as A
 from ui.geo import coords
 from ui.state import Case, Ctx, open_report
-from ui.theme import esc, section, tag
+from ui.theme import esc, fold_sources, section, tag
 
 CACHE = "act_cache"
 
@@ -36,7 +36,7 @@ def _items(title: str, rows: list[dict]) -> None:
     if not rows:
         st.caption("Nothing in our records.")
     for r in rows:
-        st.markdown(f'<div class="act-row">{esc(r["text"])}{_srcs(r.get("sources", []))}</div>',
+        st.markdown(f'<div class="act-row">{esc(r["text"])}{_fold_src(r.get("sources", []))}</div>',
                     unsafe_allow_html=True)
 
 
@@ -109,7 +109,7 @@ def _inspector(ctx: Ctx, c: Case) -> None:
     for col, side, name in ((cols[0], a, "One record"), (cols[1], b, "The other record")):
         if side:
             what = f'“{esc(side["quote"])}”' if side.get("quote") else "A data row (no quote)"
-            col.markdown(f'<div class="act-row"><b>{name}</b><br>{what}{_srcs([{**side, "quote": ""}])}</div>',
+            col.markdown(f'<div class="act-row"><b>{name}</b><br>{what}{_fold_src([{**side, "quote": ""}])}</div>',
                          unsafe_allow_html=True)
     st.markdown(f"**The disagreement:** {f['disagreement']}  \nWe don't assume which record is right. "
                 f"Send to: {f['recipient']}.")
@@ -128,11 +128,7 @@ def _day(s: str) -> str:
 
 
 def _fold_src(sources: list[dict]) -> str:
-    if not sources:
-        return ""
-    n = len(sources)
-    return (f'<details class="tl-src"><summary>{"Source" if n == 1 else f"{n} sources"}</summary>'
-            f"{_srcs(sources)}</details>")
+    return fold_sources([_srcs([x]) for x in sources])
 
 
 def story(ctx: Ctx, c: Case) -> None:
@@ -250,7 +246,7 @@ def groups_page(ctx: Ctx) -> None:
                 status = "✓ approved" if j["status"] == "approved" else "draft (not signed)"
                 cols[0].markdown(f'<div class="act-row"><b>{esc(j["bridge"])}</b> {esc(j["town"] or "")} · '
                                  f'{esc(j["work_type"])} · {esc(j["urgency"] or "")} · {status} · earliest '
-                                 f'{esc(j["earliest_start"])}{_srcs([j["source"]])}</div>', unsafe_allow_html=True)
+                                 f'{esc(j["earliest_start"])}{_fold_src([j["source"]])}</div>', unsafe_allow_html=True)
                 rid = j["item_id"].split("#")[0]
                 cols[1].button("Open", key=f"grp_open_{i}_{j['item_id']}", on_click=open_report,
                                args=(rid, j["item_id"]))

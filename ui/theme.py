@@ -290,10 +290,12 @@ button[data-variant="segmented_control"][data-selected="true"] {{ background:{MU
 .tl-date {{ color:var(--muted); font-size:.82rem; font-weight:600; letter-spacing:.02em; }}
 .tl-title {{ font-weight:700; }}
 .tl-title .chip {{ font-size:.72rem; margin-left:.35rem; vertical-align:middle; }}
-.tl-src {{ margin-top:.2rem; }}
-.tl-src summary {{ cursor:pointer; color:var(--accent); font-size:.85rem; width:fit-content; }}
-.tl-src summary:hover {{ text-decoration:underline; }}
-.tl-src .src {{ margin:.2rem 0 0 0; }}
+.srcfold {{ margin:.25rem 0 .45rem 0; }}
+.srcfold summary {{ cursor:pointer; color:var(--accent); font-size:.85rem; width:fit-content; user-select:none; }}
+.srcfold summary:hover {{ text-decoration:underline; }}
+.srcfold[open] summary {{ margin-bottom:.15rem; }}
+.srcfold .src {{ margin:.15rem 0 0 0; }}
+.conf .srcfold {{ margin:.3rem 0 0 0; }}
 [data-testid="stButtonGroup"] > div:has(> button[data-variant="pills"]) {{ gap:.45rem; flex-wrap:wrap; }}
 </style>
 """
@@ -310,6 +312,15 @@ def esc(s) -> str:
 def tag(label: str) -> str:
     """Small coloured PUBLIC / DERIVED / SIMULATED tag."""
     return f'<span class="tag" style="background:{LABEL_COLOR.get(label, GREY)}">{esc(label)}</span>'
+
+
+def fold_sources(items: list[str], label: str | None = None) -> str:
+    """Sources behind a small clickable 'Source' toggle (HTML <details>), so pages stay easy to read."""
+    items = [i for i in items if i]
+    if not items:
+        return ""
+    label = label or ("Source" if len(items) == 1 else f"{len(items)} sources")
+    return f'<details class="srcfold"><summary>{label}</summary>{"".join(items)}</details>'
 
 
 def urgency_pill(u: str | None) -> str:
