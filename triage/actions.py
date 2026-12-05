@@ -40,7 +40,11 @@ def cite(c: Citation) -> dict:
     """A source as the UI and Grok see it: label (PUBLIC / DERIVED / SIMULATED), where, and the quote."""
     name = c.file.rsplit("/", 1)[-1]
     where = f"{name}, page {c.page}" if c.page else (f"{name}, {c.row}" if c.row else name)
-    out = {"label": c.label, "where": where}
+    out = {"label": c.label, "where": where, "file": c.file}
+    if c.page:
+        out["page"] = c.page
+    if c.row:
+        out["row"] = c.row
     if c.quote:
         out["quote"] = c.quote[:300]
     if c.verified is False:
@@ -49,7 +53,7 @@ def cite(c: Citation) -> dict:
 
 
 def _row_cite(file: str, row: str) -> dict:
-    return {"label": "SIMULATED", "where": f"{file}, {row}"}
+    return {"label": "SIMULATED", "where": f"{file}, {row}", "file": f"bridges/{file}", "row": row}
 
 
 def _simulated(*cits: dict) -> bool:

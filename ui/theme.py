@@ -299,6 +299,35 @@ button[data-variant="segmented_control"][data-selected="true"] {{ background:{MU
 .srcfold[open] summary {{ margin-bottom:.15rem; }}
 .srcfold .src {{ margin:.15rem 0 0 0; }}
 .conf .srcfold {{ margin:.3rem 0 0 0; }}
+/* source previews (ui/docview.py): click a source line to see the cited part of the page, highlighted */
+.srcitem > summary {{ cursor:pointer; list-style:none; }}
+.srcitem > summary::-webkit-details-marker {{ display:none; }}
+.srcitem > summary:hover {{ background:{BAY_BLUE_LIGHTEST}; }}
+.dp-cue {{ color:var(--accent); font-weight:600; font-size:.8rem; margin-left:.45rem; white-space:nowrap; }}
+.dp-cue::after {{ content:" ▸"; }}
+.srcitem[open] .dp-cue::after {{ content:" ▾"; }}
+.srcitem[open] .dp-cue {{ font-size:0; }} .srcitem[open] .dp-cue::after {{ font-size:.8rem; content:"Hide ▾"; }}
+.dp {{ margin:.35rem 0 .7rem 0; max-width:680px; }}
+.dp-band {{ position:relative; overflow:hidden; border:1px solid {LINE}; background:#fff;
+  box-shadow:0 1px 4px rgba(0,0,0,.12); }}
+.dp-page {{ position:relative; }}
+.dp-page img {{ width:100%; display:block; }}
+.dp-hl {{ position:absolute; background:rgba(255,205,0,.42); box-shadow:0 0 0 2px rgba(214,150,0,.9);
+  border-radius:2px; pointer-events:none; }}
+.dp-bar {{ display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin-top:.45rem; }}
+.dp-btn, .dp-btn:visited {{ display:inline-block; border:2px solid var(--accent); color:var(--accent) !important;
+  background:#fff; padding:.15rem .7rem; font-size:.85rem; font-weight:700; text-decoration:none !important; }}
+.dp-btn:hover {{ background:{BAY_BLUE_LIGHTEST}; }}
+.dp-btn.primary, .dp-btn.primary:visited {{ background:var(--accent); color:#fff !important; }}
+.dp-btn.primary:hover {{ filter:brightness(1.12); }}
+.dp-note {{ font-size:.8rem; color:{MUTED}; }}
+.dp-row {{ border-collapse:collapse; font-size:.82rem; background:#fff; border:1px solid {LINE}; margin:.2rem 0 0 0; }}
+.dp-row th, .dp-row td {{ padding:.15rem .55rem; border-bottom:1px solid {LINE}; text-align:left; vertical-align:top; }}
+.dp-row th {{ color:{MUTED}; font-weight:600; white-space:nowrap; }}
+.dp-row tr.dp-key {{ background:rgba(255,205,0,.35); }}
+.dp-full {{ border:1px solid {LINE}; box-shadow:0 1px 4px rgba(0,0,0,.12); max-width:900px; margin:.3rem 0 1.2rem 0; }}
+.dp-full.dp-cited {{ border:3px solid #d69600; }}
+.dp-pno {{ font-size:.82rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:{MUTED}; }}
 [data-testid="stButtonGroup"] > div:has(> button[data-variant="pills"]) {{ gap:.45rem; flex-wrap:wrap; }}
 </style>
 """

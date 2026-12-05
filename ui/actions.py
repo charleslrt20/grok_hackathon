@@ -10,6 +10,7 @@ from datetime import date
 import streamlit as st
 
 from triage import actions as A
+from ui import docview
 from ui.geo import coords
 from ui.state import Case, Ctx, open_report
 from ui.theme import esc, fold_sources, section, tag
@@ -24,11 +25,14 @@ def _client():
     return get_client()
 
 
-def _srcs(sources: list[dict]) -> str:
-    return "".join(f'<div class="src">{tag(s["label"])} {esc(s["where"])}'
-                   + (f' · “{esc(s["quote"][:160])}”' if s.get("quote") else "")
-                   + (f' · <b>{esc(s["quote_check"])}</b>' if s.get("quote_check") else "") + "</div>"
-                   for s in sources)
+def _srcs(sources: list[dict], previews: bool = False) -> str:
+    """Source lines; with previews, clicking a line shows the cited part of its document."""
+    return "".join(docview.source_line(
+        f'{tag(s["label"])} {esc(s["where"])}'
+        + (f' · “{esc(s["quote"][:160])}”' if s.get("quote") and not s.get("hide_quote") else "")
+        + (f' · <b>{esc(s["quote_check"])}</b>' if s.get("quote_check") else ""),
+        docview.preview(s.get("file"), s.get("page"), s.get("quote", ""), s.get("row")) if previews else "")
+        for s in sources)
 
 
 def _items(title: str, rows: list[dict]) -> None:
@@ -109,7 +113,7 @@ def _inspector(ctx: Ctx, c: Case) -> None:
     for col, side, name in ((cols[0], a, "One record"), (cols[1], b, "The other record")):
         if side:
             what = f'“{esc(side["quote"])}”' if side.get("quote") else "A data row (no quote)"
-            col.markdown(f'<div class="act-row"><b>{name}</b><br>{what}{_fold_src([{**side, "quote": ""}])}</div>',
+            col.markdown(f'<div class="act-row"><b>{name}</b><br>{what}{_fold_src([{**side, "hide_quote": True}])}</div>',
                          unsafe_allow_html=True)
     st.markdown(f"**The disagreement:** {f['disagreement']}  \nWe don't assume which record is right. "
                 f"Send to: {f['recipient']}.")
@@ -128,7 +132,7 @@ def _day(s: str) -> str:
 
 
 def _fold_src(sources: list[dict]) -> str:
-    return fold_sources([_srcs([x]) for x in sources])
+    return fold_sources([_srcs([x], previews=True) for x in sources])
 
 
 def story(ctx: Ctx, c: Case) -> None:

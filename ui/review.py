@@ -8,7 +8,7 @@ from triage.audit import make_decision, record_decision
 from triage.models import Citation, DraftWorkOrder, Flag
 from triage.paths import safe_path
 from triage.viewer import highlight_page
-from ui import actions
+from ui import actions, docview
 from ui.geo import coords
 from ui.state import (Case, Ctx, close_report, district_crews, money, open_report, show_on_map,
                       where, work_types)
@@ -29,9 +29,10 @@ def _step(n: int, title: str) -> None:
     st.markdown(f'<div class="stepnum"><i>{n}</i>{esc(title)}</div>', unsafe_allow_html=True)
 
 
-def _src(c: Citation) -> str:
-    q = f' · “{esc(c.quote[:140])}”' if c.quote else ""
-    return f'<div class="src">{tag(c.label)} {esc(where(c))}{q}</div>'
+def _src(c: Citation, show_quote: bool = True) -> str:
+    """One source line; clicking it shows the cited part of the document, highlighted."""
+    q = f' · “{esc(c.quote[:140])}”' if c.quote and show_quote else ""
+    return docview.source_line(f"{tag(c.label)} {esc(where(c))}{q}", docview.preview(c.file, c.page, c.quote, c.row))
 
 
 def _flag_box(f: Flag) -> str:
@@ -106,6 +107,8 @@ def _page_image(d: DraftWorkOrder) -> None:
                 st.caption(f"Could not show {where(cit)}: {exc}")
         else:
             st.caption("No page reference for this finding.")
+        st.link_button("Open the full report, quote highlighted ↗",
+                       docview.viewer_href(cit.file, cit.page, cit.quote), width="stretch")
         try:
             path = safe_path(cit.file)
             st.download_button("Download the full report (PDF)", path.read_bytes(), path.name, "application/pdf",
@@ -187,7 +190,7 @@ def render(ctx: Ctx, report_id: str) -> None:
             qty = f" · {f.quantity:g} {f.unit}" if f.quantity else ""
             check = {True: "✓ quote found on the page", False: "✗ quote NOT found on the cited page",
                      None: "quote not checked"}[f.citation.verified]
-            found_src = fold_sources([_src(f.citation.model_copy(update={"quote": None}))], f"Source · {check}")
+            found_src = fold_sources([_src(f.citation, show_quote=False)], f"Source · {check}")
             st.markdown(
                 f"""<div style="margin-bottom:.5rem">{urgency_pill(f.urgency)}
                       <b style="margin-left:.4rem">{esc(f.severity or "Severity not stated")}</b>

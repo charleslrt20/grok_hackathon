@@ -22,6 +22,8 @@ dist/
 
 # Streamlit
 .streamlit/secrets.toml
+# Rendered page images and file copies for source previews (data, never commit)
+static/
 
 # Editors / OS
 .DS_Store

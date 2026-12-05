@@ -11,11 +11,15 @@ import streamlit as st
 st.set_page_config(page_title="Bridge Inspection Triage", page_icon="🌉", layout="wide",
                    initial_sidebar_state="collapsed")
 
-from ui import actions, assistant, home, impact, letters, pages, review, state  # noqa: E402 - set_page_config must run first
+from ui import actions, assistant, docview, home, impact, letters, pages, review, state  # noqa: E402 - set_page_config must run first
 from ui.theme import esc, inject  # noqa: E402
 from ui.widgets import nav_drawer  # noqa: E402
 
 inject()
+
+if docview.wanted():  # "Open full document" from a source preview: the document in its own tab
+    docview.viewer_page()
+    st.stop()
 
 picked = state.pick_run()
 if picked is None:
