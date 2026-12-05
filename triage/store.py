@@ -1,7 +1,7 @@
 """Shared state: Grok extractions, explanations, runs, sign-off decisions, audit events.
 
-Every module reads and writes shared state through `get_store()`. Task 0 ships the
-local JSON store; Task S1 adds the Supabase store behind the same interface.
+Every module reads and writes shared state through `get_store()`, which returns the
+local JSON store under data/cache/. Nothing leaves this machine.
 """
 
 import json
@@ -16,7 +16,7 @@ from triage.models import Decision, Report, RunResult
 
 
 class Store(Protocol):
-    name: str  # "supabase" | "local"
+    name: str  # "local"
 
     def get_extraction(self, report_id: str, file_sha256: str, prompt_version: str) -> Report | None: ...
     def put_extraction(self, report: Report, file_sha256: str, prompt_version: str) -> None: ...
@@ -151,7 +151,7 @@ def set_store(store: Store | None) -> None:
 
 
 def get_store() -> Store:
-    """The process-wide store. Task 0: always local. Task S1 adds Supabase when configured."""
+    """The process-wide store: a LocalStore under data/cache/."""
     global _cached
     if _override is not None:
         return _override

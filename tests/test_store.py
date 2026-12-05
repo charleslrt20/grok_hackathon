@@ -4,7 +4,7 @@ from triage.store import LocalStore, Store, get_store
 
 
 def store_contract(s: Store):
-    """Behaviour every Store must have. Reused by the Supabase test in Task S1."""
+    """Behaviour every Store must have."""
     # extraction round-trips; a different sha or prompt_version misses
     s.put_extraction(REPORT, "sha1", "v1")
     assert s.get_extraction(REPORT.report_id, "sha1", "v1") == REPORT

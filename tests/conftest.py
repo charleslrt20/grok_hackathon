@@ -2,7 +2,7 @@
 
 - `needs_data` skips a test when the gitignored dataset is not on this machine.
 - Every test gets its own LocalStore in a temp folder, so tests never write to
-  data/cache/ and never reach Supabase.
+  data/cache/.
 """
 
 from pathlib import Path

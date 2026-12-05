@@ -57,4 +57,4 @@ pip install -r requirements.txt
 - Datasets live in `data/` (only `data/bridges/` is used). Code that reads files from model tool calls must stay inside `data/` (resolve the path and check it).
 - Tests must not call the real Grok API. Use a fake client.
 - `data/` and `.env` are gitignored. Never commit datasets or keys.
-- Git: feature branches named `<name>/<feature>`, PRs into `main`. Don't push to `main` directly.
+- Git: commit directly on `main` (no feature branches or PRs). Ask before pushing.

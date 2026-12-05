@@ -4,9 +4,9 @@
 
 **Goal:** Turn a MassDOT district's pile of inspection reports (text PDFs, real town PDFs, scans) into a ranked, cited list of draft work orders that the District Bridge Engineer approves, edits or rejects in a Streamlit app.
 
-**Architecture:** Five stages from the doc: **Read** (Grok extracts findings with quote + page; code verifies the quote), **Check** (six deterministic cross-checks, each citing two sources), **Plan** (crew, earliest start, hours, cost from real bid prices), **Explain** (one Grok sentence per item), **Sign off** (Streamlit queue, approve/edit/reject, audit log, CSV export). Grok does language and images only; all rules, dates and money are plain Python. Source data (CSVs, PDFs) is read from the local `data/bridges/` files. Shared state (Grok extractions, explanations, run results, sign-off decisions, audit events) goes through one `Store` interface: Supabase Postgres when configured, local JSON under `data/cache/` otherwise. The team and the demo laptop then see the same queue and approvals, Grok runs once per report, and the app keeps working if Supabase is unreachable.
+**Architecture:** Five stages from the doc: **Read** (Grok extracts findings with quote + page; code verifies the quote), **Check** (six deterministic cross-checks, each citing two sources), **Plan** (crew, earliest start, hours, cost from real bid prices), **Explain** (one Grok sentence per item), **Sign off** (Streamlit queue, approve/edit/reject, audit log, CSV export). Grok does language and images only; all rules, dates and money are plain Python. Source data (CSVs, PDFs) is read from the local `data/bridges/` files. State (Grok extractions, explanations, run results, sign-off decisions, audit events) goes through one `Store` interface backed by local JSON under `data/cache/`. Nothing leaves the machine; to demo on another laptop, copy `data/cache/`.
 
-**Tech Stack:** Python 3.11+ (venv is 3.13), `openai` SDK against `https://api.x.ai/v1`, `pydantic` v2 models, `pymupdf`, `pandas`, Streamlit, `supabase` (Python client), pytest.
+**Tech Stack:** Python 3.11+ (venv is 3.13), `openai` SDK against `https://api.x.ai/v1`, `pydantic` v2 models, `pymupdf`, `pandas`, Streamlit, pytest.
 
 **Spec:** Claude Doc "Bridge Report Triage Agent: Solution Description", https://claude.ai/artifact/SQQc7V4w1PBAR1yGvDgDQr (read at rev 24). Project rules: `CLAUDE.md`. Data notes: `data/bridges/README.md`, `data/bridges/DATA_DICTIONARY.md`.
 
@@ -22,12 +22,10 @@ Decisions already made (memory, 2026-12-05): no trained ML model (Markov forecas
 - Tests never call the real Grok API: every Grok-using function takes a `client` argument; tests pass `tests/fakes.py::FakeGrok`.
 - Any file path that comes from the model, the cache or the UI goes through `triage.paths.safe_path()`, which refuses anything outside `data/`.
 - `data/` and `.env` are gitignored; never commit datasets, cache or keys. The local store writes to `data/cache/`.
-- Supabase holds shared state only: tables `extractions`, `explanations`, `runs`, `decisions`, `audit_events`. Source data stays in local files; do not load the CSVs or PDFs into Supabase.
-- All reads and writes of shared state go through `triage.store.get_store()`; no module imports `supabase` except `triage/store.py`.
-- Supabase keys: `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (the project's secret key, `sb_secret_...`) in `.env`, placeholders in `.env.example`. The key is used only server-side by Streamlit and the CLI; it never goes into page HTML, logs or the audit log. RLS is enabled on every table with no `anon`/`authenticated` policies.
-- `decisions` and `audit_events` are append-only: a trigger rejects UPDATE and DELETE. The latest decision per `item_id` wins.
-- Tests never call Supabase: they use `LocalStore(tmp_path)`. The optional `SupabaseStore` contract test runs only when `SUPABASE_TEST=1`.
-- New package → `requirements.txt` in the same commit (`pydantic>=2.7` in Task 0; `supabase==<version pip installs>`, pinned exactly, in Task S1).
+- All reads and writes of state go through `triage.store.get_store()` (a `LocalStore` under `data/cache/`, which is gitignored).
+- `decisions.jsonl` and `audit.jsonl` are append-only: code only appends; the latest decision per `item_id` wins.
+- Tests use `LocalStore(tmp_path)` (autouse fixture in `tests/conftest.py`).
+- New package → `requirements.txt` in the same commit.
 - Every value shown in the UI carries its label: `PUBLIC`, `DERIVED` or `SIMULATED`. Any screen showing simulated findings shows the banner: **"SIMULATED findings: synthetic hackathon data, not real bridge conditions."**
 - "Today" is a constant `AS_OF = date(2026, 12, 5)` in `triage/config.py`, not `date.today()`, so dates in the demo are stable.
 - Severity scale `Minor < Moderate < Severe < Critical` (rank 1-4); urgency scale `Schedule < Prioritize < ASAP < Immediate` (rank 1-4). Urgency may be `None` for real reports that do not state one.
@@ -41,7 +39,6 @@ Decisions already made (memory, 2026-12-05): no trained ML model (Markov forecas
 2. **Bridges with no crew**: town-owned bridges and District 04 (10 bridges) get a draft with `crew=None`, `notify_town=True` or "no district crew in data", never an exception. Test in C1 (`test_town_bridge_has_no_crew`, `test_district_04_no_crew`).
 3. **Grok failure** (bad JSON, timeout, 429): `chat_json` retries once, then raises `GrokError`; extraction of a SIMULATED text report falls back to the deterministic parser, others are marked `extraction_status="failed"` and shown in the UI, never crash the run. Test in A3 (`test_extract_falls_back_on_grok_error`).
 4. **Hallucinated quote**: a quote not found on its page becomes `verified=False` plus a "quote not verified" flag; the item stays in the queue. Test in A3 (`test_unverified_quote_flagged`).
-5. **Supabase unreachable or keys missing** (venue wifi, wrong key, paused project): `get_store()` pings once; on failure it returns `LocalStore` and the UI shows an "Offline: local store" badge. No page or CLI command crashes, and writes made offline are kept locally (not synced). Test in S1 (`test_get_store_falls_back_when_unreachable`).
 
 ---
 
@@ -66,19 +63,17 @@ triage/
   explain.py       one-sentence explanation (Grok, template fallback)
   ranking.py       priority sort + reasons
   pipeline.py      extract_all(), run() → RunResult
-  store.py         Store protocol, LocalStore (JSON), SupabaseStore, get_store()
+  store.py         Store protocol, LocalStore (JSON), get_store()
   audit.py         log_event() → store.log_event()
   export.py        approved drafts → work-order CSV
   viewer.py        render a PDF page with the quote highlighted
   cli.py           python -m triage.cli extract|run|eval
 app.py             Streamlit UI
-supabase/
-  schema.sql       tables, RLS, append-only triggers (run once in the SQL editor)
 tests/
   conftest.py fakes.py test_*.py (one per module)
 ```
 
-Task 0 comes first; after it, workstreams A-D only touch their own modules and meet through the Task 0 models, the `Store` interface and `pipeline.run`. Task S1 (Supabase) runs alongside A-D: everyone codes against `LocalStore` until it lands.
+Task 0 comes first; after it, workstreams A-D only touch their own modules and meet through the Task 0 models, the `Store` interface and `pipeline.run`. (Task S1, Supabase, was dropped on 2026-12-05: one builder, one machine, local store only.)
 
 ---
 
@@ -197,7 +192,7 @@ def chat_json(client, messages: list[dict], schema: type[BaseModel], model: str 
 
 # triage/store.py
 class Store(Protocol):
-    name: str                                    # "supabase" | "local"
+    name: str                                    # "local"
     def get_extraction(self, report_id: str, file_sha256: str, prompt_version: str) -> Report | None
     def put_extraction(self, report: Report, file_sha256: str, prompt_version: str) -> None   # upsert on report_id
     def get_explanation(self, item_id: str, prompt_version: str) -> str | None
@@ -210,7 +205,7 @@ class Store(Protocol):
     def events(self, kind: str | None = None, limit: int = 500) -> list[dict]   # newest first
 class LocalStore:   # JSON files under root (default data/cache/): extract/<report_id>.json, explain/<item_id>.json,
     def __init__(self, root: Path = CACHE_DIR)   # runs/<run_id>.json, decisions.jsonl, audit.jsonl
-def get_store() -> Store   # Task 0: always LocalStore(); Task S1 adds the Supabase branch. Cached per process.
+def get_store() -> Store   # always LocalStore(); cached per process.
 
 # triage/audit.py
 EventKind = Literal["model_call", "check_fired", "decision", "export"]
@@ -255,7 +250,7 @@ def test_nbi_ratings_b16117(): r, y = nbi_ratings("B161173HFDOT634", 2025); asse
 def test_chat_json_retries_then_parses(): fake = FakeGrok(["not json", '{"x": 1}']); assert chat_json(fake, [...], X).x == 1; assert len(fake.calls) == 2
 def test_chat_json_raises_after_two_failures(): with pytest.raises(GrokError): chat_json(FakeGrok(["bad", "bad"]), [...], X)
 
-# tests/test_store.py  — store_contract(store) is a plain function reused by S1's Supabase test
+# tests/test_store.py  — store_contract(store) is a plain function
 def store_contract(s: Store):
     # extraction round-trips; a different sha or prompt_version misses
     s.put_extraction(REPORT, "sha1", "v1"); assert s.get_extraction(REPORT.report_id, "sha1", "v1") == REPORT
@@ -277,37 +272,9 @@ def test_local_store_contract(tmp_path): store_contract(LocalStore(tmp_path))
 
 ---
 
-### Task S1: Supabase project, schema and `SupabaseStore`
+### Task S1: Supabase (dropped)
 
-Runs in parallel with workstreams A-D; until it merges, `get_store()` returns `LocalStore` and nothing else changes.
-
-**Files:**
-- Create: `supabase/schema.sql`, `tests/test_store_supabase.py`
-- Modify: `triage/store.py` (add `SupabaseStore`, Supabase branch of `get_store`), `requirements.txt` (`supabase==<installed version>`), `.env.example` (add `SUPABASE_URL=` and `SUPABASE_SECRET_KEY=` with a comment "server-side only, never in the browser"), `tests/test_store.py`
-
-**Interfaces — Produces:**
-- `SupabaseStore(url: str, key: str)` implementing `Store` with `supabase.create_client(url, key)`; models stored with `model_dump(mode="json")` in `jsonb` columns, read back with `model_validate`.
-- `get_store()`: if `TRIAGE_STORE == "local"` or `SUPABASE_URL`/`SUPABASE_SECRET_KEY` unset → `LocalStore()`. Otherwise build `SupabaseStore` and ping (`select id from runs limit 1`, 5 s timeout); on any exception print a warning and return `LocalStore()`. `store.name` tells the UI which one is live.
-
-**Schema (`supabase/schema.sql`):**
-
-| Table | Columns | Notes |
-|---|---|---|
-| `extractions` | `report_id text primary key`, `file_sha256 text not null`, `prompt_version text not null`, `report jsonb not null`, `created_at timestamptz default now()` | upsert on `report_id` |
-| `explanations` | `item_id text`, `prompt_version text`, `text text not null`, primary key (`item_id`, `prompt_version`) | |
-| `runs` | `id bigint generated always as identity primary key`, `as_of date not null`, `result jsonb not null`, `created_at timestamptz default now()` | `latest_run` = highest `id` |
-| `decisions` | `id bigint identity pk`, `run_id bigint references runs(id)`, `item_id text not null`, `action text check (action in ('approve','edit','reject'))`, `engineer text not null`, `reason text not null default ''`, `edits jsonb not null default '{}'`, `at timestamptz not null default now()`, check `action <> 'reject' or reason <> ''` | append-only |
-| `audit_events` | `id bigint identity pk`, `at timestamptz default now()`, `kind text check (kind in ('model_call','check_fired','decision','export'))`, `payload jsonb not null` | append-only; index on (`kind`, `id desc`) |
-
-Plus, in the same file: `alter table ... enable row level security` on all five (no policies, so `anon` and `authenticated` see nothing; the secret key bypasses RLS); a `forbid_change()` trigger function (`security invoker`, raises an exception) attached `before update or delete` on `decisions` and `audit_events`; explicit `grant select, insert, update on ... to service_role` for the three cache tables and `grant select, insert` on the two append-only tables, in case the project does not expose new tables to the Data API by default.
-
-- [ ] **Step 1: Create the project (manual, one person).** On supabase.com create a project in a US East region (closest to MassDOT). Copy the Project URL and a secret key from Settings → API Keys into everyone's `.env`. Share them through the team's private channel, never git.
-- [ ] **Step 2: Write the failing tests.** In `tests/test_store.py`: `test_get_store_local_when_unset` (monkeypatch env empty → `get_store().name == "local"`); `test_get_store_falls_back_when_unreachable` (env set to `http://127.0.0.1:9`, fake key → `name == "local"`, no exception). In `tests/test_store_supabase.py`, skipped unless `SUPABASE_TEST=1`: `store_contract(SupabaseStore(url, key))` using a unique `report_id` and `item_id` per run, and `test_audit_is_append_only` (updating an `audit_events` row raises).
-- [ ] **Step 3:** `pytest -q` → the two new local tests FAIL.
-- [ ] **Step 4:** Paste `supabase/schema.sql` into the SQL editor and run it. Then run the Security Advisor in the dashboard (or `get_advisors` if the Supabase MCP is connected) and fix anything it reports about these tables.
-- [ ] **Step 5:** `pip install supabase`, pin the installed version in `requirements.txt`, implement `SupabaseStore` and `get_store`. Check the current `supabase-py` docs for `create_client` and `table().upsert/select/insert` before writing, since the client changes between versions.
-- [ ] **Step 6:** `pytest -q` → PASS; `SUPABASE_TEST=1 pytest tests/test_store_supabase.py -q` → PASS against the real project.
-- [ ] **Step 7:** Commit (`supabase/schema.sql`, store, tests, requirements, `.env.example`; never `.env`).
+Dropped on 2026-12-05. With one builder and one demo machine there is no shared state to sync, so everything uses `LocalStore` under `data/cache/`. The `Store` interface stays, so a database could be added later without touching callers.
 
 ---
 
@@ -376,7 +343,7 @@ Every scanned file has a text twin in `SIMULATED_inspection_reports/` (same name
 
 **Interfaces — Produces:**
 - `report_files() -> list[Path]`: all PDFs in `SIMULATED_inspection_reports`, `SIMULATED_inspection_reports_prior`, `SIMULATED_scanned`, `PUBLIC_inspection_reports` (not bid tabs or town assessments).
-- `extract_all(client, files: list[Path], refresh: bool = False, store: Store | None = None) -> list[Report]`: before calling Grok, `store.get_extraction(report_id, sha256(file), PROMPT_VERSION)`; after, `store.put_extraction(...)` (`store` defaults to `get_store()`). With Supabase live, the first teammate to run it fills the cache for everyone. Uses `transcribe_scanned` when `is_scanned`; up to 4 files in parallel (`ThreadPoolExecutor`).
+- `extract_all(client, files: list[Path], refresh: bool = False, store: Store | None = None) -> list[Report]`: before calling Grok, `store.get_extraction(report_id, sha256(file), PROMPT_VERSION)`; after, `store.put_extraction(...)` (`store` defaults to `get_store()`). Uses `transcribe_scanned` when `is_scanned`; up to 4 files in parallel (`ThreadPoolExecutor`).
 - CLI: `python -m triage.cli extract [--refresh] [--file PATH]`; `python -m triage.cli eval` prints, per simulated report, Grok vs `parse_simulated` findings matched on (component, element, severity, urgency), and for each scan its findings vs its text twin. Print totals, e.g. `findings matched 297/303`.
 
 - [ ] Test: with `LocalStore(tmp_path)`, a second `extract_all` call on the same file makes zero FakeGrok calls; with `refresh=True` it calls again.
@@ -549,7 +516,7 @@ Every cost shown carries the note "Material item only; access, shoring and traff
 **Interfaces — Produces:** `viewer.highlighted_page_png(rel_file: str, page: int, quote: str) -> bytes` (`safe_path`, `page.search_for(quote[:60])`, `add_highlight_annot`, render at zoom 2).
 
 Layout:
-- Sidebar: district filter (D6 Boston / D1 Western MA / Towns / All), engineer name field (required to sign off), banner text from Global Constraints, store badge ("Shared: Supabase" or "Offline: local store", from `get_store().name`).
+- Sidebar: district filter (D6 Boston / D1 Western MA / Towns / All), engineer name field (required to sign off), banner text from Global Constraints.
 - **Action queue** tab: one row per draft, ranked: bridge, town, finding (short), severity, urgency, flags as short badges, crew, start, cost range, status (Pending/Approved/Edited/Rejected). Top metrics: Immediate count, ASAP count, conflicts, reports not to trust.
 - **Item detail** (select a row): finding with quote and "File, p. N" link; the highlighted page image; each flag with its two sources side by side; draft work order fields; rank reasons; explanation.
 - **Reports to check** tab: reports with any conflict, grouped by bridge.
@@ -585,10 +552,9 @@ Other stretches, in order: Small Bridge Program eligibility note for town bridge
 
 ## Verification
 
-1. `source .venv/bin/activate && pip install -r requirements.txt && pytest -q` → all pass, no network (FakeGrok and `LocalStore` only). `SUPABASE_TEST=1 pytest tests/test_store_supabase.py -q` → pass against the real project, including the append-only check.
-2. `python -m triage.cli extract` → one `extractions` row per report in Supabase (check in the Table Editor); no `failed` statuses for SIMULATED files. A second teammate running it makes no Grok calls.
+1. `source .venv/bin/activate && pip install -r requirements.txt && pytest -q` → all pass, no network (FakeGrok and `LocalStore` only).
+2. `python -m triage.cli extract` → one `data/cache/extract/<report_id>.json` per report; no `failed` statuses for SIMULATED files. Running it again makes no Grok calls.
 3. `python -m triage.cli eval` → match rate ≥ 95% on simulated reports; scans' findings vs text twins reported.
 4. `python -m triage.cli run` → counts printed; B-16-117 special yields inventory, prior and rules conflicts; its pier draft is D6-CONTRACTOR, start 2027-03-01, cost about $1,156-$2,083 with pay item 909.5.
-5. `streamlit run app.py` → walk the demo script end to end; approve and export; `audit_events` contains model calls, fired checks, decisions and the export. An approval made on one laptop shows on another after refresh.
-6. Offline drill: set `SUPABASE_URL` to a bad host, start the app → "Offline: local store" badge, queue still loads from the local cache, no crash.
+5. `streamlit run app.py` → walk the demo script end to end; approve and export; `data/cache/audit.jsonl` contains model calls, fired checks, decisions and the export.
 7. `git status` shows nothing under `data/` and no `.env`.
