@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Massachusetts bridges, today</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="page-head">
+  <p class="kicker">Bridges track · Massachusetts</p>
+  <h1>Massachusetts bridges, <em>today</em></h1>
+  <p class="headline" id="headline">Loading bridge data…</p>
+  <p class="asof" id="asof"></p>
+</header>
+
+<section class="tool" id="tool">
+  <div class="toolbar">
+    <div class="lenses" role="tablist" aria-label="Map lens">
+      <button role="tab" data-lens="condition" class="active">Condition</button>
+      <button role="tab" data-lens="inspections">Inspections</button>
+      <button role="tab" data-lens="work">Work backlog</button>
+      <button role="tab" data-lens="owner">Who acts</button>
+      <button role="tab" data-lens="history">History</button>
+    </div>
+    <div class="controls">
+      <span class="ctl-label">Zoom</span>
+      <button class="chip" data-zoom="all">All MA</button>
+      <button class="chip" data-zoom="boston">Greater Boston</button>
+      <button class="chip" data-zoom="western">Western MA</button>
+      <label class="chip"><input type="checkbox" id="bgToggle" checked> All MA bridges</label>
+      <label class="ctl-label" for="sizeBy">Size</label>
+      <select id="sizeBy">
+        <option value="adt">Daily traffic</option>
+        <option value="cost">Est. improvement cost</option>
+        <option value="none">Same size</option>
+      </select>
+      <button class="chip" id="fullscreen" title="Full screen">⤢ Full screen</button>
+    </div>
+  </div>
+  <div class="history-bar" id="historyBar" hidden>
+    <button class="chip" id="play">▶ Play</button>
+    <input type="range" id="year" min="1997" max="2025" value="2025" step="1" aria-label="NBI year">
+    <span class="year-label" id="yearLabel">2025</span>
+    <span class="year-stats" id="yearStats"></span>
+  </div>
+
+  <div class="workspace">
+    <div class="map-wrap">
+      <div id="map" aria-label="Map of Massachusetts bridges"></div>
+      <div class="legend" id="legend"></div>
+      <div class="lens-note" id="lensNote"></div>
+    </div>
+    <aside class="side" id="side">
+      <div class="grok card">
+        <div class="grok-head">
+          <strong>Ask Grok</strong>
+          <span class="grok-status" id="grokStatus">checking…</span>
+        </div>
+        <textarea id="grokQ" rows="2" placeholder="e.g. Which town-owned bridges are Poor with no open work order?"></textarea>
+        <div class="grok-row">
+          <label class="about-sel" id="aboutSelWrap" hidden><input type="checkbox" id="aboutSel" checked> about <span id="aboutSelName"></span></label>
+          <button class="btn" id="grokAsk">Ask</button>
+        </div>
+        <div class="grok-examples" id="grokExamples"></div>
+        <div class="grok-answer" id="grokAnswer" hidden></div>
+      </div>
+      <div class="panel" id="panel"></div>
+    </aside>
+  </div>
+</section>
+
+<section class="figures">
+  <h2>The network <em>in figures</em></h2>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<section class="table-sec">
+  <h2>All <em>200 bridges</em></h2>
+  <p class="sub">Click a column to sort, a row to show the bridge on the map.</p>
+  <input id="search" type="search" placeholder="Search town, road, report ID…">
+  <div class="table-wrap"><table id="table"></table></div>
+</section>
+
+<section class="read">
+  <h2>How to read <em>the map</em></h2>
+  <ul>
+    <li><b>Two layers.</b> The 200 hackathon bridges are the large, outlined dots with full detail (history, work orders, reports, Grok). The other ~5,100 Massachusetts bridges are small faint dots from the statewide 2025 NBI (condition, owner and status only); turn them off with “All MA bridges”.</li>
+    <li><b>One dot = one bridge.</b> Its size follows daily traffic (or the estimated improvement cost, or nothing: see “Size”). Click it for the full record.</li>
+    <li><b>Condition</b> uses the FHWA rule: the lowest of the deck, superstructure, substructure and culvert ratings (0-9). 7+ Good, 5-6 Fair, 4 or less Poor. Bridges rated exactly 5 are shown separately: in 28 years of NBI history, about 8% of them turned Poor within two years, against about 1% of those rated 6.</li>
+    <li><b>Badges</b>: ✕ closed, P posted (load or other limit), S temporary shoring, T temporary structure, ⚠ open emergency work order, ❄ work deferred for winter, FC fracture-critical (extra hands-on inspections).</li>
+    <li><b>Inspections</b>: next due = last inspection + frequency (Item 91). The last inspection comes from the 2025 federal record unless a newer report is in the repo, so “overdue” means “check the owner’s log”, not proof of a missed inspection.</li>
+    <li><b>Who acts</b>: the owner (Item 22) has to fund and order the work: MassDOT for state bridges, the town or city for local ones, DCR for parkways.</li>
+    <li><b>Grok</b> answers from the same data file as the map and cites the bridge and field for every claim. It advises; an engineer decides.</li>
+  </ul>
+</section>
+
+<section class="sources">
+  <h2>Sources</h2>
+  <ul id="sources"></ul>
+  <p class="sub">Data labels: <b>PUBLIC</b> real published data · <b>DERIVED</b> built from public sources · <b>SIMULATED</b> synthetic stand-in for owner-internal records (work orders, crews, most inspection reports). Simulated findings are not real conditions of real bridges. Basemap © Esri, HERE, Garmin, © OpenStreetMap contributors.</p>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
