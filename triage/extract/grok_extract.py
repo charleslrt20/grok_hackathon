@@ -4,7 +4,10 @@ Code, not Grok, then checks every quote against the page text (verify.py). Grok 
 language only; nothing here decides priority, dates or money.
 """
 
+import base64
+import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -13,10 +16,10 @@ from pydantic import BaseModel, Field
 
 from triage.config import PROMPT_VERSION
 from triage.data import rating_int
-from triage.extract.pages import page_texts
+from triage.extract.pages import page_png, page_texts
 from triage.extract.simparse import ParseError, parse_filename, parse_simulated
 from triage.extract.verify import verify_quote
-from triage.grok import GrokError, chat_json
+from triage.grok import DEFAULT_MODEL, GrokError, chat_json
 from triage.models import Citation, Finding, Report
 from triage.paths import rel_to_data, safe_path
 
@@ -186,3 +189,62 @@ def extract_report(client, path: Path, pages: list[str] | None = None, source: s
         findings=findings,
         header_citation=Citation(file=file, label=label, page=1),
     )
+
+
+# -- scanned reports (no text layer): Grok vision transcribes, then the text path extracts --------
+
+TRANSCRIBE_PROMPT = """This is one page of a scanned bridge inspection report. Transcribe every piece of text on the page exactly as printed.
+
+- Keep the original wording, spelling, numbers and punctuation. Do not summarize, correct or interpret.
+- Put each table cell or label on its own line, reading tables row by row, left to right.
+- Skip nothing that is legible; write [illegible] for text you cannot read."""
+
+
+class TranscriptOut(BaseModel):
+    text: str = Field(description="Verbatim transcription of all text on the page")
+
+
+TRANSCRIBE_WORKERS = 2  # more trips the per-minute rate limit with page images
+
+
+def _transcribe_page(client, path: Path, page: int, model: str) -> str:
+    image = base64.b64encode(page_png(path, page)).decode("ascii")
+    out = chat_json(
+        client,
+        [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": TRANSCRIBE_PROMPT},
+                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{image}", "detail": "high"}},
+                ],
+            }
+        ],
+        TranscriptOut,
+        model=model,
+        audit={"file": rel_to_data(path), "pages": str(page), "prompt_version": PROMPT_VERSION, "purpose": "transcribe"},
+    )
+    return out.text
+
+
+def transcribe_scanned(client, path: Path) -> list[str]:
+    """One Grok vision call per page, pages in parallel; returns transcripts (index 0 = page 1).
+    Raises GrokError if any page fails twice."""
+    path = safe_path(path)
+    model = os.environ.get("GROK_VISION_MODEL") or os.environ.get("GROK_MODEL", DEFAULT_MODEL)
+    pages = range(1, len(page_texts(path)) + 1)
+    with ThreadPoolExecutor(max_workers=TRANSCRIBE_WORKERS) as pool:
+        return list(pool.map(lambda n: _transcribe_page(client, path, n, model), pages))
+
+
+def extract_scanned(client, path: Path) -> Report:
+    """Transcribe a scanned report, then extract from the transcript (source="ocr").
+    Quotes are verified against the transcript, which is Grok's reading of the image."""
+    path = safe_path(path)
+    try:
+        transcripts = transcribe_scanned(client, path)
+    except GrokError as exc:
+        print(f"WARNING: Grok transcription failed for {path.name}: {exc}", file=sys.stderr)
+        label, kind = _label_and_kind(path)
+        return _empty_report(path, label, kind, "ocr", "failed")
+    return extract_report(client, path, pages=transcripts, source="ocr")

@@ -2,7 +2,9 @@
 
 import hashlib
 import os
+import time
 
+import openai
 from dotenv import load_dotenv
 from openai import OpenAI
 from pydantic import BaseModel, ValidationError
@@ -10,6 +12,11 @@ from pydantic import BaseModel, ValidationError
 from triage.audit import log_event
 
 DEFAULT_MODEL = "grok-4.6"
+
+# Waits (seconds) after an HTTP 429 before trying the same request again. Rate limits are
+# per minute, so these are patient; they do not use up the one retry for a bad reply.
+RATE_LIMIT_WAITS = (10.0, 20.0, 40.0, 60.0, 60.0)
+_sleep = time.sleep  # replaced in tests
 
 
 class GrokError(Exception):
@@ -42,7 +49,7 @@ def chat_json(
 
     for attempt in (1, 2):
         try:
-            resp = client.chat.completions.create(model=model, messages=msgs, response_format=response_format)
+            resp = _create(client, model=model, messages=msgs, response_format=response_format)
         except Exception as exc:  # noqa: BLE001 - any API/network failure gets one retry
             last_error = exc
             _log(model, attempt, None, None, exc, audit)
@@ -67,6 +74,25 @@ def chat_json(
         return result
 
     raise GrokError(f"Grok failed twice: {last_error}") from last_error
+
+
+def _retry_after(exc: Exception) -> float | None:
+    response = getattr(exc, "response", None)
+    try:
+        return min(float(response.headers["retry-after"]), 60.0)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+
+
+def _create(client, **kwargs):
+    """client.chat.completions.create, waiting out rate limits (429) with backoff."""
+    for wait in (*RATE_LIMIT_WAITS, None):
+        try:
+            return client.chat.completions.create(**kwargs)
+        except openai.RateLimitError as exc:
+            if wait is None:
+                raise
+            _sleep(_retry_after(exc) or wait)
 
 
 def _log(model, attempt, content, usage, error, audit) -> None:

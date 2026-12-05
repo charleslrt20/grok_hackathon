@@ -117,3 +117,38 @@ def test_null_urgency_and_bad_date_are_tolerated():
     r = extract_report(fake, PUBLIC, pages=PAGES)
     assert r.inspection_date is None
     assert r.findings[0].urgency is None and r.findings[0].severity is None
+
+
+SCANNED = BRIDGES_DIR / "docs" / "SIMULATED_scanned" / "A-13-014_0FN_Ashfield_routine_2023-07-25_SCANNED.pdf"
+
+
+@needs_data
+def test_transcribe_scanned_then_extract_as_ocr(monkeypatch):
+    from triage.extract.grok_extract import extract_scanned, transcribe_scanned
+    from triage.extract.pages import page_texts
+
+    monkeypatch.setenv("GROK_VISION_MODEL", "vision-test-model")
+    n_pages = len(page_texts(SCANNED))
+    transcripts = [json.dumps({"text": f"PAGE {n} Pier 1 cap: large spall with exposed rebar"}) for n in range(1, n_pages + 1)]
+    fake = FakeGrok(transcripts + [_extraction([_finding(page=1, quote="Pier 1 cap: large spall with exposed rebar")])])
+
+    r = extract_scanned(fake, SCANNED)
+    assert (r.source, r.label, r.kind) == ("ocr", "SIMULATED", "routine")
+    assert r.findings[0].citation.verified is True  # checked against the transcript
+
+    first = fake.calls[0]
+    assert first["model"] == "vision-test-model"
+    parts = first["messages"][-1]["content"]
+    image = next(p for p in parts if p["type"] == "image_url")
+    assert image["image_url"]["url"].startswith("data:image/png;base64,iVBOR")
+    assert len(fake.calls) == n_pages + 1
+
+    assert transcribe_scanned(FakeGrok([json.dumps({"text": "x"})] * n_pages), SCANNED) == ["x"] * n_pages
+
+
+@needs_data
+def test_scanned_failure_is_marked_failed():
+    from triage.extract.grok_extract import extract_scanned
+
+    r = extract_scanned(FakeGrok([RuntimeError("down"), RuntimeError("down")]), SCANNED)
+    assert (r.extraction_status, r.source, r.findings) == ("failed", "ocr", [])
