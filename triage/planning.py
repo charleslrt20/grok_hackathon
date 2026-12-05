@@ -1,7 +1,7 @@
 """Task C1: turn a finding into a draft work order: work type, crew, earliest start.
 
 All rules here are plain Python over the crews calendar and the bridge inventory.
-Cost, hours, explanation and rank reasons are filled later (C2, C3).
+Hours and cost come from triage.costs (C2); explanation and rank reasons are filled in C3.
 """
 
 import re
@@ -9,6 +9,7 @@ from datetime import date
 
 from triage.config import AS_OF, SEVERITY_RANK, URGENCY_RANK
 from triage.data import bdept_bin_to_prefix, bridge_by_prefix, load_bridges, load_crews, owner_kind
+from triage.costs import cost_for, cost_range, hours_for, missing_cost_reason
 from triage.models import Citation, DraftWorkOrder, Finding, Flag, Report
 
 CREWS_FILE = "bridges/SIMULATED_crews_calendar.csv"
@@ -179,7 +180,7 @@ def _find_bridge(r: Report):
 
 
 def draft_for(f: Finding, r: Report) -> DraftWorkOrder:
-    """A draft work order with everything except cost, explanation and rank reasons."""
+    """A draft work order with everything except explanation and rank reasons."""
     work_type, needs_contractor = work_type_for(f)
     bridge = _find_bridge(r)
     sn = bridge["STRUCTURE_NUMBER_008"] if bridge is not None else None
@@ -228,6 +229,14 @@ def draft_for(f: Finding, r: Report) -> DraftWorkOrder:
             sources=[f.citation, _crew_citation(crew)],
         ))
 
+    hours, hours_cite = hours_for(work_type)
+    basis = cost_for(work_type, f.quantity, f.unit)
+    cost_low, cost_high = cost_range(basis)
+    reason = missing_cost_reason(work_type, f.quantity, f.unit)
+    if reason:
+        flags.append(Flag(check="rules", level="info", report_id=r.report_id, message=reason,
+                          sources=[f.citation]))
+
     flags = [fl.model_copy(update={"report_id": r.report_id, "finding_id": f.finding_id}) for fl in flags]
     return DraftWorkOrder(
         item_id=f.finding_id,
@@ -242,11 +251,11 @@ def draft_for(f: Finding, r: Report) -> DraftWorkOrder:
         needs_contractor=needs_contractor,
         crew=crew,
         earliest_start=start,
-        est_hours=None,
-        hours_citation=None,
-        cost_low=None,
-        cost_high=None,
-        cost_basis=None,
+        est_hours=hours,
+        hours_citation=hours_cite,
+        cost_low=cost_low,
+        cost_high=cost_high,
+        cost_basis=basis,
         flags=flags,
         notify_town=notify_town,
     )
