@@ -31,8 +31,15 @@ static/
 .vscode/
 *.swp
 
-# Claude Code local settings
-.claude/settings.local.json
+# AI assistant config and working files (kept local)
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/
+.superpowers/
+.mcp.json
+docs/plans/
+docs/DEMO.md
 
 # Organizers' event repo clone (its data was moved into data/)
 Grokathon/
