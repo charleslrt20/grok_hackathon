@@ -30,7 +30,7 @@ Decisions already made (memory, 2026-12-05): no trained ML model (Markov forecas
 - "Today" is a constant `AS_OF = date(2026, 12, 5)` in `triage/config.py`, not `date.today()`, so dates in the demo are stable.
 - Severity scale `Minor < Moderate < Severe < Critical` (rank 1-4); urgency scale `Schedule < Prioritize < ASAP < Immediate` (rank 1-4). Urgency may be `None` for real reports that do not state one.
 - NBI ratings are strings `"0"`..`"9"` or `"N"`; parse with `triage.data.rating_int(s) -> int | None` (`"N"`, `""`, NaN → `None`). Poor = rating ≤ 4.
-- Git: branch `<name>/<feature>`, commit locally, PR into `main`. Never push to `main`. Do not push unless the user says so.
+- Git: commit directly on `main` (no branches or PRs since Dec 5); `git pull --rebase` before pushing. See "Team split" below.
 - Tests that need the real files are marked `@needs_data` (skip if `data/bridges/` is missing), defined in `tests/conftest.py`.
 
 ## Review Focus
@@ -74,6 +74,24 @@ tests/
 ```
 
 Task 0 comes first; after it, workstreams A-D only touch their own modules and meet through the Task 0 models, the `Store` interface and `pipeline.run`. (Task S1, Supabase, was dropped on 2026-12-05: one builder, one machine, local store only.)
+
+## Team split (from noon, Dec 5)
+
+Done: Task 0, A1-A4. Everyone commits straight to `main`; each person only touches their own files, so pushes don't collide.
+
+| Who | Tasks | Files they own |
+|---|---|---|
+| Charles | A5, D1, D4 | `triage/pipeline.py`, `triage/cli.py`, `tests/test_pipeline.py`; live run + demo script. The demo runs on Charles's laptop. |
+| Louis | B1-B4 | `triage/checks.py`, `tests/test_checks.py` |
+| Achille | C1-C4 | `triage/planning.py`, `triage/costs.py`, `triage/explain.py`, `triage/ranking.py`, `triage/export.py` + their tests |
+| Paul | D2-D3 | `app.py`, `triage/viewer.py`, the decision helpers in `triage/audit.py`, `tests/test_audit.py` |
+
+Rules:
+- Keep the function signatures in this plan exactly: D1 (`pipeline.run`) calls B and C through them.
+- Shared files (`models.py`, `store.py`, `grok.py`, `data.py`, `paths.py`, `config.py`, `tests/conftest.py`, `tests/fakes.py`, `tests/fixtures.py`) change only after telling the team.
+- `git pull --rebase` before every push; run `pytest -q` before pushing.
+- Until A5's cache is filled, build B and C against `parse_simulated()` reports (no Grok needed) or the fixtures in `tests/fixtures.py`.
+- Code freeze 3:00 PM ET.
 
 ---
 
