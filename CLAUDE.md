@@ -4,7 +4,28 @@ One-day hackathon project (Grok Bot Hackathon: Massachusetts Infrastructure). Fo
 
 ## What it is
 
-Grok-powered agents for public owners of MA school buildings and bridges: read inspection report PDFs, rank capital projects from spreadsheets, draft paperwork, flag stalled projects. The demo audience is the real owners (municipal and state staff), so outputs must be accurate, cite their source file and page, and be readable by non-specialists. The project idea isn't chosen yet. Datasets are provided at the event.
+**Track: Bridges.** A Grok-powered agent for MassDOT and MA towns. Their problem: bridge inspection reports pile up faster than engineers can act on them. The demo audience is the real owners (state and municipal staff), so outputs must be accurate, cite their source file and page, and be readable by non-specialists. A human (the engineer) signs off before anything is final.
+
+Event rules and schedule: https://github.com/Enlaye/Grokathon. Hacking stops at 3:00 PM ET on Dec 5, 2026, then a 3-minute demo.
+
+Judging:
+
+| Criterion | Weight | What judges look for |
+|---|---|---|
+| Owner impact | 30% | A state or town team would use it next month; it saves staff time or money |
+| Works on the data | 25% | Runs live on the provided files, not a mock-up |
+| Creativity and execution | 25% | Combines sources, goes beyond the data provided, and works |
+| Adoptable in government | 20% | Human sign-off, auditability, data privacy, fits how public owners buy |
+
+## Data
+
+Get it once: clone https://github.com/Enlaye/Grokathon and copy its `data/bridges/` into this repo's `data/bridges/`.
+
+- Start with `data/bridges/README.md` (files, join keys, quirks) and `data/bridges/DATA_DICTIONARY.md` (every column).
+- 200 real bridges from the 2025 National Bridge Inventory: 140 Greater Boston, 60 Western MA. Everything is also in `data/bridges/bridges.sqlite`.
+- Join key: `STRUCTURE_NUMBER_008` (e.g. `A130250FJMUNNBI`). Reports print it as BR. DEPT. NO. `A-13-025` (characters 1-6) + BIN `0FJ` (characters 7-9). In `DERIVED_rating_history.csv`, join on `CURRENT_STRUCTURE_NUMBER_008`.
+- File prefixes: `PUBLIC_*` real data, `DERIVED_*` built from public sources by the organizers, `SIMULATED_*` synthetic. Simulated findings are not real bridge conditions; say so wherever the UI shows them.
+- `docs/SIMULATED_scanned/` holds 10 image-only PDFs with no text layer: `pymupdf` text extraction returns nothing, so they need OCR or Grok's image input.
 
 ## Stack
 
@@ -23,7 +44,7 @@ pip install -r requirements.txt
 ## Conventions
 
 - Add any new package to `requirements.txt` in the same commit.
-- Datasets live in `data/`. Code that reads files from model tool calls must stay inside `data/` (resolve the path and check it).
+- Datasets live in `data/` (only `data/bridges/` is used). Code that reads files from model tool calls must stay inside `data/` (resolve the path and check it).
 - Tests must not call the real Grok API. Use a fake client.
 - `data/` and `.env` are gitignored. Never commit datasets or keys.
 - Git: feature branches named `<name>/<feature>`, PRs into `main`. Don't push to `main` directly.
